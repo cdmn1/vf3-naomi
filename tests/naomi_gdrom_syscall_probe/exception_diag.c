@@ -411,41 +411,38 @@ RT void vf3_diag_exception_draw_once(void) {
     if(*(volatile uint32_t *)(uintptr_t)ILCFG & 0x10u) height*=2u;
     volatile uint16_t *raw=(volatile uint16_t *)(uintptr_t)(VRAM|(base&0x007fffffu));
 
-    /* Baseline: raw framebuffer write, matching v191. */
-    for(uint32_t y=8u;y<24u;y++)
-        for(uint32_t x=8u;x<40u;x++) raw[y*width+x]=0xf800u;
+    /*
+     * v194: bracket each operation by overwriting the SAME framebuffer
+     * marker. The final visible colour identifies the last completed step.
+     * This avoids ambiguity from separate marker addresses or widths.
+     */
+#define MARK(c) do { \
+    for(uint32_t my=8u;my<24u;my++) \
+        for(uint32_t mx=8u;mx<40u;mx++) raw[my*width+mx]=(uint16_t)(c); \
+} while(0)
 
-    /* Re-run refresh_screen_mode's MMIO reads, marking after each store. */
-    uint32_t cfg2=*cfgp;
-    for(uint32_t y=8u;y<24u;y++)
-        for(uint32_t x=48u;x<80u;x++) raw[y*width+x]=0xffffu;
-
-    uint32_t size2=*sizep;
-    for(uint32_t y=8u;y<24u;y++)
-        for(uint32_t x=88u;x<120u;x++) raw[y*width+x]=0x07e0u;
-
+    MARK(0xf800u);                 /* Initial raw framebuffer write: red. */
+    MARK(0xffffu);                 /* Second raw write: white. */
+    uint32_t cfg2=*cfgp;           /* FBCFG reread. */
+    MARK(0x07e0u);                 /* FBCFG read completed: green. */
+    uint32_t size2=*sizep;         /* FBSIZE reread. */
+    MARK(0x001fu);                 /* FBSIZE read completed: blue. */
     uint32_t il2=*(volatile uint32_t *)(uintptr_t)ILCFG;
-    for(uint32_t y=8u;y<24u;y++)
-        for(uint32_t x=128u;x<160u;x++) raw[y*width+x]=0x001fu;
+    MARK(0xffe0u);                 /* ILCFG read completed: yellow. */
 
-    /* Isolate writes to resident globals, one at a time. */
     screen_w=((size2&0x3ffu)+1u)*2u;
-    for(uint32_t y=8u;y<24u;y++)
-        for(uint32_t x=168u;x<200u;x++) raw[y*width+x]=0xffe0u;
-
+    MARK(0xf81fu);                 /* screen_w store completed: magenta. */
     uint32_t h2=((size2>>10)&0x3ffu)+1u;
     if(il2&0x10u) h2*=2u;
     screen_h=h2;
-    for(uint32_t y=8u;y<24u;y++)
-        for(uint32_t x=208u;x<240u;x++) raw[y*width+x]=0xf81fu;
-
+    MARK(0x07ffu);                 /* screen_h store completed: cyan. */
     screen_pm=(cfg2>>2)&3u;
-    for(uint32_t y=8u;y<24u;y++)
-        for(uint32_t x=248u;x<280u;x++) raw[y*width+x]=0x07ffu;
+    MARK(0xffffu);                 /* screen_pm store completed: white. */
 
-    /* Finally exercise the helper call and full-frame loop. */
-    clear(0xf800u);
+    clear(0xf800u);                /* If reached, whole screen becomes red. */
+#undef MARK
 }
+
 RT void vf3_diag_exception_display(void) {
     show_exception();
     for(;;) __asm__ volatile("nop");
