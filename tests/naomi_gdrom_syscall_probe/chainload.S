@@ -99,14 +99,19 @@ vf3_gd_chainload:
     VF3_STAGE 7
 
     /*
-     * v231 isolation: bypass exception-vector dispatch completely.
-     * Enter the same resident stackless handler by its uncached P2 alias.
-     * If its white/green blocks appear, post-copy execution and the handler
-     * are sound and the remaining fault is specifically VBR/TRAPA dispatch.
+     * v232 isolation: remain inside this resident assembly section.
+     * Use a PC-relative local branch instead of an indirect jump to a
+     * separately linked handler/P2 address. The three raw framebuffer marks
+     * prove whether execution continues after the retail-image copy.
      */
     VF3_RAW_MARK .Lmark_offset_yellow, .Lyellow_1555, .Lyellow_565
-    mov.l .Lhandler_p2,r0
-    jmp @r0
+    bra .Ldirect_render_p2
+    nop
+.Ldirect_render_p2:
+    VF3_RAW_MARK .Lmark_offset_white, .Lwhite_1555, .Lwhite_565
+    VF3_RAW_MARK .Lmark_offset_green, .Lgreen_1555, .Lgreen_565
+.Ldirect_render_halt:
+    bra .Ldirect_render_halt
     nop
 
     mov.l .Lentry,r0
@@ -118,11 +123,14 @@ vf3_gd_chainload:
 
     .align 4
 .Lmark_offset_yellow: .long 128
-.Lmark_offset_cyan:   .long 224
+.Lmark_offset_white:  .long 256
+.Lmark_offset_green:  .long 384
 .Lyellow_1555: .long 0x00007fe0
 .Lyellow_565:  .long 0x0000ffe0
-.Lcyan_1555:   .long 0x000003ff
-.Lcyan_565:    .long 0x000007ff
+.Lwhite_1555:  .long 0x00007fff
+.Lwhite_565:   .long 0x0000ffff
+.Lgreen_1555:  .long 0x000003e0
+.Lgreen_565:   .long 0x000007e0
 .Ldiag_stage:        .long _vf3_diag_begin
 .Lchainload_p2_addr: .long 0xad000000 + (.Lchainload_p2 - 0x8d000000)
 .Lfbreg_addr:        .long 0xa05f8050
@@ -139,7 +147,6 @@ vf3_gd_chainload:
 .Lgbr:               .long 0x00000000
 .Lfpscr:             .long 0x00040001
 .Lsr:                .long 0x400000f0
-.Lhandler_p2:       .long 0xad000000 + (_vf3_exception_entry - 0x8d000000)
 .Lentry:             .long 0x8c010000
 
     .size vf3_gd_chainload,.-vf3_gd_chainload
