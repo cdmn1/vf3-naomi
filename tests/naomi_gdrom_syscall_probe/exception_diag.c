@@ -13,6 +13,8 @@
 typedef struct { uint32_t spc, ssr, sgr, expevt, tea, sr; } vf3_exception_info_t;
 volatile vf3_exception_info_t vf3_exception_info RD;
 volatile uint32_t vf3_exception_stack_top RD = 0x8d0f0000u;
+/* Persistent resident stack: retail startup may overwrite the low KOS BSS. */
+static uint8_t vf3_resident_exception_stack[4096] RD __attribute__((aligned(16)));
 static volatile uint32_t w RD, h RD, pm RD, active RD, calls RD;
 static volatile uint32_t screen_w RD, screen_h RD, screen_pm RD;
 static volatile uint32_t op RD, arg0 RD, arg1 RD, arg2 RD, cmd RD, fad RD, sectors RD, dest RD;
@@ -351,6 +353,7 @@ RT uint32_t vf3_diag_prepare(uint32_t width,uint32_t height,uint32_t pixel_mode)
     volatile uint32_t *general_target=(volatile uint32_t *)(uintptr_t)(VEC_GENERAL+8u);
     volatile uint32_t *tlb_target=(volatile uint32_t *)(uintptr_t)(VEC_TLB+8u);
     w=width; h=height; pm=pixel_mode; active=0; calls=0;
+    vf3_exception_stack_top=(uint32_t)(uintptr_t)(vf3_resident_exception_stack+sizeof(vf3_resident_exception_stack));
     if(width<320u || height<240u || pixel_mode>1u) return 0u;
     /* General exceptions use VBR+0x100; TLB misses use VBR+0x400. */
     general[0]=0xd001u; general[1]=0x402bu;
