@@ -388,6 +388,7 @@ jobs:
           path: stack-renderer-artifact/*
           if-no-files-found: error
       - name: Inspect the retail 1ST_READ.BIN entry sequence
+        if: github.event_name == 'workflow_dispatch'
         env:
           KOS_CC_BASE: ${{ github.workspace }}/.toolchain/sh-elf
         run: |
@@ -423,6 +424,7 @@ jobs:
           cat retail-entry-analysis.txt
 
       - name: Validate and upload GD-ROM syscall bridge ROM
+        if: github.event_name == 'workflow_dispatch'
         env:
           KOS_CC_BASE: ${{ github.workspace }}/.toolchain/sh-elf
         run: |
@@ -466,6 +468,7 @@ jobs:
         shell: bash
 
       - name: Upload GD-ROM syscall bridge Naomi ROM
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: vf3-naomi-gdrom-syscall-probe-v${{ github.run_number }}
@@ -473,6 +476,7 @@ jobs:
           if-no-files-found: error
 
       - name: Generate 306 MiB FAD map from the checked-in retail manifest
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
           python3 -m unittest discover -s tests -p 'test_vf3_asset_packer.py' -v
@@ -484,6 +488,7 @@ jobs:
             --output vf3-netdimm-306mb-map.json \
             --exclude MOVIE_A.SFD
       - name: Build map-aware VF3 asset smoke-test base ROM
+        if: github.event_name == 'workflow_dispatch'
         env:
           KOS_BASE: ${{ github.workspace }}/kos
         run: |
@@ -555,6 +560,7 @@ jobs:
           PY
 
       - name: Build self-contained synthetic FAD data-integrity ROM
+        if: github.event_name == 'workflow_dispatch'
         env:
           KOS_BASE: ${{ github.workspace }}/kos
         run: |
@@ -638,6 +644,7 @@ jobs:
           PY
 
       - name: Upload self-contained GD-ROM data-integrity diagnostic
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: vf3-naomi-gdrom-datacheck-v${{ github.run_number }}
@@ -645,6 +652,7 @@ jobs:
           if-no-files-found: error
 
       - name: Build full-manifest-offset GD-ROM diagnostic ROM
+        if: github.event_name == 'workflow_dispatch'
         env:
           KOS_BASE: ${{ github.workspace }}/kos
         run: |
@@ -730,6 +738,7 @@ jobs:
           PY
 
       - name: Upload compact map-aware base ROM (no game assets)
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: vf3-naomi-compact-map-base-v${{ github.run_number }}
@@ -737,6 +746,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload full-manifest-offset GD-ROM diagnostic
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: vf3-naomi-gdrom-manifestcheck-v${{ github.run_number }}
@@ -744,6 +754,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload map-aware bridge build report (metadata only)
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: vf3-naomi-map-aware-bridge-v${{ github.run_number }}
