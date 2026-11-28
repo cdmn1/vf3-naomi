@@ -1,5 +1,33 @@
     .section .vf3_resident_text,"ax"
     .align 2
+    .macro VF3_RAW_MARK x, color1555, color565
+    mov.l .Lfbreg_addr,r0
+    mov.l @r0,r1
+    mov.l .Lfb_mask,r2
+    and r2,r1
+    mov.l .Lvram_base,r2
+    or r2,r1
+    mov.l .Lfb_cfg_addr,r0
+    mov.l @r0,r3
+    shlr2 r3
+    mov r3,r0
+    and #3,r0
+    tst r0,r0
+    bf 1f
+    mov.l \\color1555,r4
+    bra 2f
+    nop
+1:
+    mov.l \\color565,r4
+2:
+    add #\\x,r1
+    mov #32,r5
+3:
+    mov.w r4,@r1
+    add #2,r1
+    dt r5
+    bf 3b
+    .endm
     .macro VF3_STAGE value, diagptr=.Ldiag_stage
     mov.l \diagptr,r0
     mov #\value,r4
@@ -79,6 +107,11 @@ vf3_gd_chainload:
     mov.l .Lsr,r0
     ldc r0,sr
 
+    /* v225: raw framebuffer checkpoints after privileged-state changes.
+       These do not call C or use the stack. Yellow = VBR/FPSCR set,
+       cyan = SR write completed, magenta = GPR clear completed. */
+    VF3_RAW_MARK 128, .Lyellow_1555, .Lyellow_565
+
     mov #0,r1
     mov r1,r2
     mov r1,r3
@@ -94,6 +127,8 @@ vf3_gd_chainload:
     mov r1,r13
     mov r1,r14
 
+    VF3_RAW_MARK 224, .Lcyan_1555, .Lcyan_565
+
     trapa #0x3f
     nop
 
@@ -105,6 +140,10 @@ vf3_gd_chainload:
     nop
 
     .align 4
+.Lyellow_1555: .long 0x00007fe0
+.Lyellow_565:  .long 0x0000ffe0
+.Lcyan_1555:   .long 0x00007fff
+.Lcyan_565:    .long 0x0000ffff
 .Ldiag_stage:        .long _vf3_diag_begin
 .Lchainload_p2_addr: .long 0xad000000 + (.Lchainload_p2 - 0x8d000000)
 .Lfbreg_addr:        .long 0xa05f8050
