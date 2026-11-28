@@ -387,6 +387,30 @@ jobs:
           name: vf3-naomi-exception-stack-renderer-probe-v${{ github.run_number }}
           path: stack-renderer-artifact/*
           if-no-files-found: error
+
+      - name: Package actual SH-4 exception vector dispatch probe
+        run: |
+          set -euo pipefail
+          mkdir -p exception-vector-artifact
+          ROM="vf3_naomi_exception_vector_probe-v${GITHUB_RUN_NUMBER}.bin"
+          cp "tests/naomi_gdrom_syscall_probe/${ROM}" exception-vector-artifact/
+          cat > exception-vector-artifact/BUILD_INFO.txt <<EOF
+          Target: Actual SH-4 VBR exception-vector dispatch diagnostic
+          Build version: v${GITHUB_RUN_NUMBER}
+          Execution: initializes the resident vector stub, selects the validated KOS BSS stack, masks interrupts, installs VBR=0x8C00F400, and triggers TRAPA #0x3F
+          Exercises: hardware exception entry, VBR+0x100 vector stub, resident exception entry, SPC/SSR/SGR/EXPEVT/TEA/SR capture, alternate-stack switch, resident framebuffer renderer
+          Expected: red background with white upper-left and green lower rectangle
+          Failure modes: no renderer screen means vector dispatch or exception-entry path did not reach the resident renderer
+          Excludes: retail executable and commercial game assets
+          Purpose: validate the actual SH-4 exception vector path before returning to the retail handoff
+          EOF
+
+      - name: Upload actual SH-4 exception vector dispatch probe
+        uses: actions/upload-artifact@v4
+        with:
+          name: vf3-naomi-exception-vector-probe-v${{ github.run_number }}
+          path: exception-vector-artifact/*
+          if-no-files-found: error
       - name: Inspect the retail 1ST_READ.BIN entry sequence
         if: github.event_name == 'workflow_dispatch'
         env:
