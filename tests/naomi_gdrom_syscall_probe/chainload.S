@@ -98,38 +98,14 @@ vf3_gd_chainload:
     VF3_STAGE 6
     VF3_STAGE 7
 
-    /* Establish the same final Katana CPU context as v223. */
+    /*
+     * v229 isolation: keep the KOS CPU status/FPSCR/general registers intact.
+     * Install only the resident VBR, then trigger TRAPA. This separates
+     * exception dispatch after retail image copy from the later CPU-context
+     * mutations (GBR, FPSCR, SR, and GPR clearing).
+     */
     mov.l .Lvbr,r0
     ldc r0,vbr
-    mov.l .Lgbr,r0
-    ldc r0,gbr
-    mov.l .Lfpscr,r0
-    lds r0,fpscr
-    mov.l .Lsr,r0
-    ldc r0,sr
-
-    /* v225: raw framebuffer checkpoints after privileged-state changes.
-       These do not call C or use the stack. Yellow = VBR/FPSCR set,
-       cyan = SR write completed, magenta = GPR clear completed. */
-    VF3_RAW_MARK .Lmark_offset_yellow, .Lyellow_1555, .Lyellow_565
-
-    mov #0,r1
-    mov r1,r2
-    mov r1,r3
-    mov r1,r4
-    mov r1,r5
-    mov r1,r6
-    mov r1,r7
-    mov r1,r8
-    mov r1,r9
-    mov r1,r10
-    mov r1,r11
-    mov r1,r12
-    mov r1,r13
-    mov r1,r14
-
-    VF3_RAW_MARK .Lmark_offset_cyan, .Lcyan_1555, .Lcyan_565
-
     trapa #0x3f
     nop
 
