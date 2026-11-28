@@ -37,8 +37,6 @@ static int retail_load_pass, retail_sha_pass, ip_boot_area_pass, exception_monit
 #define RETAIL_STAGE_P2 0xad100000u
 #define RETAIL_EXEC_BYTES 1179648u
 
-/* Stack used by the real resident exception vector after retail handoff. */
-static uint8_t vf3_exception_stack[4096] __attribute__((aligned(16)));
 static uint32_t rr(uint32_t x,unsigned n){return (x>>n)|(x<<(32u-n));}
 static void sha256(const uint8_t *p,uint32_t n,uint8_t out[32]){
  static const uint32_t K[64]={
@@ -241,9 +239,6 @@ int main(void)
     if (retail_load_pass && retail_sha_pass && ip_boot_area_pass) {
         exception_monitor_pass = vf3_gd_diag_prepare((uint32_t)vid_mode->width,
             (uint32_t)vid_mode->height, (uint32_t)vid_mode->pm) == 1u;
-        if (exception_monitor_pass)
-            exception_monitor_pass = vf3_gd_diag_set_exception_stack(
-                (uint32_t)(uintptr_t)(vf3_exception_stack + sizeof(vf3_exception_stack))) == 1u;
         if (exception_monitor_pass)
             arch_icache_inval_range((uintptr_t)0x8c00f500u, 12u);
     }
