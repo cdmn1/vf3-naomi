@@ -4,8 +4,9 @@
     .type _vf3_exception_entry,@function
 
 _vf3_exception_entry:
-    /* Switch to a stack reserved outside the retail executable and IP area. */
-    mov.l .Lexc_stack,r15
+    /* Switch to the validated KOS BSS stack selected by the probe app. */
+    mov.l .Lexc_stack_ptr,r2
+    mov.l @r2,r15
     mov.l .Lexc_info,r1
     stc spc,r0
     mov.l r0,@r1
@@ -28,7 +29,7 @@ _vf3_exception_entry:
     bra .Lexc_loop
     nop
     .align 4
-.Lexc_stack:   .long 0x8d0f0000
+.Lexc_stack_ptr: .long _vf3_exception_stack_top
 .Lexc_info:    .long _vf3_exception_info
 .Lexpevt:      .long 0xff000024
 .Ltea:         .long 0xff00000c
