@@ -85,7 +85,11 @@ static RT int refresh_screen_mode(void) {
     uint32_t height=((size>>10)&0x3ffu)+1u;
     if(il&0x10u) height*=2u;
     if(width<160u || height<120u || mode>1u) return 0;
-    screen_w=width; screen_h=height; screen_pm=mode;
+    /*
+     * v192 isolation: validate the MMIO-derived mode without writing
+     * resident globals. The caller's next marker distinguishes a fault
+     * in this helper/read path from a fault in resident-data stores.
+     */
     return 1;
 }
 static RT uint16_t rgb(uint8_t r,uint8_t g,uint8_t b) {
