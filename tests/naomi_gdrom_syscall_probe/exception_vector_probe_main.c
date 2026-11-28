@@ -1,5 +1,6 @@
 #include <kos.h>
 #include <stdint.h>
+#include <arch/cache.h>
 #include "gdrom_syscall.h"
 
 KOS_INIT_FLAGS(INIT_DEFAULT);
@@ -26,6 +27,9 @@ int main(void)
     if (vf3_gd_diag_set_exception_stack(
             (uint32_t)(uintptr_t)(exception_stack + sizeof(exception_stack))) != 1u)
         for (;;) thd_sleep(1000);
+
+    /* The vector stub was written through the uncached P2 alias. */
+    arch_icache_inval_range(0x8c00f500u, 12u);
 
     /*
      * Mask interrupts, install the resident VBR table, then deliberately
