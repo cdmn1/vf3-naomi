@@ -142,8 +142,8 @@ vf3_gd_chainload:
     .align 4
 .Lyellow_1555: .long 0x00007fe0
 .Lyellow_565:  .long 0x0000ffe0
-.Lcyan_1555:   .long 0x00007fff
-.Lcyan_565:    .long 0x0000ffff
+.Lcyan_1555:   .long 0x000003ff
+.Lcyan_565:    .long 0x000007ff
 .Ldiag_stage:        .long _vf3_diag_begin
 .Lchainload_p2_addr: .long 0xad000000 + (.Lchainload_p2 - 0x8d000000)
 .Lfbreg_addr:        .long 0xa05f8050
