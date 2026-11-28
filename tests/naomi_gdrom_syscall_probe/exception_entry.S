@@ -4,19 +4,11 @@
     .type _vf3_exception_entry,@function
 
 /*
- * v220: emergency minimal general-exception handler.
- *
- * The previous handler entered C after switching stacks. The screen became
- * red, then Flycast eventually reported a fatal SH-4 exception. This version
- * deliberately makes no stack access and makes no C calls. It uses only
- * SH-4 registers, fixed MMIO reads, and direct 16-bit framebuffer stores.
- *
- * Visible result: white 48x24 block at the upper-left, green 48x24 block
- * immediately below it. The pre-existing red screen remains as background.
- * If the exception handler itself faults, neither block should complete.
+ * v223: stackless assembly exception handler.
+ * No stack access and no C calls: only register operations, MMIO reads,
+ * direct framebuffer writes, then a terminal loop.
  */
 _vf3_exception_entry:
-    /* Obtain the current framebuffer address. */
     mov.l .Lfbreg,r0
     mov.l @r0,r1
     mov.l .Lfbmask,r2
@@ -24,7 +16,6 @@ _vf3_exception_entry:
     mov.l .Lvram,r2
     or r2,r1
 
-    /* Determine 16-bit pixel format and framebuffer row width. */
     mov.l .Lfbcfg,r0
     mov.l @r0,r3
     shlr2 r3
@@ -37,9 +28,8 @@ _vf3_exception_entry:
     mov.l .Lwidthmask,r2
     and r2,r5
     add #1,r5
-    shll r5                  /* pixels per row */
+    shll r5
 
-    /* Pixel values: white and green for 1555 or 565. */
     mov.l .Lwhite1555,r10
     mov.l .Lgreen1555,r12
     tst r4,r4
@@ -47,12 +37,10 @@ _vf3_exception_entry:
     mov.l .Lwhite565,r10
     mov.l .Lgreen565,r12
 .Lcolors_ready:
-    /* r6 = row stride in bytes, adjusted for 48 stores per row. */
     mov r5,r6
     shll r6
     add #-96,r6
 
-    /* Draw 24 rows of white, 48 pixels per row. */
     mov r1,r8
     mov #24,r7
 .Lwhite_row:
@@ -66,7 +54,6 @@ _vf3_exception_entry:
     dt r7
     bf .Lwhite_row
 
-    /* Draw 24 rows of green immediately below the white block. */
     mov #24,r7
 .Lgreen_row:
     mov #48,r9
@@ -96,3 +83,42 @@ _vf3_exception_entry:
 .Lgreen565:   .long 0x000007e0
 
     .size _vf3_exception_entry,.-_vf3_exception_entry
+
+/*
+ * Direct diagnostic for the exception register-capture sequence.
+ * Unlike the real vector entry above, this probe receives a known-good
+ * stack top in r4. It captures privileged SH-4 state and then renders
+ * once, so stack validity is no longer conflated with capture behavior.
+ */
+    .align 2
+    .global _vf3_exception_capture_probe
+    .type _vf3_exception_capture_probe,@function
+_vf3_exception_capture_probe:
+    mov r4,r15
+    mov.l .Lprobe_info,r1
+    stc spc,r0
+    mov.l r0,@r1
+    stc ssr,r0
+    mov.l r0,@(4,r1)
+    stc sgr,r0
+    mov.l r0,@(8,r1)
+    mov.l .Lprobe_expevt,r2
+    mov.l @r2,r0
+    mov.l r0,@(12,r1)
+    mov.l .Lprobe_tea,r2
+    mov.l @r2,r0
+    mov.l r0,@(16,r1)
+    stc sr,r0
+    mov.l r0,@(20,r1)
+    mov.l .Lprobe_draw,r0
+    jsr @r0
+    nop
+.Lprobe_loop:
+    bra .Lprobe_loop
+    nop
+    .align 4
+.Lprobe_info:   .long _vf3_exception_info
+.Lprobe_expevt: .long 0xff000024
+.Lprobe_tea:    .long 0xff00000c
+.Lprobe_draw:   .long _vf3_diag_exception_draw_once
+    .size _vf3_exception_capture_probe,.-_vf3_exception_capture_probe
