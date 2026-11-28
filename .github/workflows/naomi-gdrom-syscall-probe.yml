@@ -506,7 +506,7 @@ jobs:
           if-no-files-found: error
 
       - name: Generate 306 MiB FAD map from the checked-in retail manifest
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
           python3 -m unittest discover -s tests -p 'test_vf3_asset_packer.py' -v
@@ -682,7 +682,7 @@ jobs:
           if-no-files-found: error
 
       - name: Build full-manifest-offset GD-ROM diagnostic ROM
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           KOS_BASE: ${{ github.workspace }}/kos
         run: |
@@ -768,7 +768,7 @@ jobs:
           PY
 
       - name: Upload compact map-aware base ROM (no game assets)
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: vf3-naomi-compact-map-base-v${{ github.run_number }}
