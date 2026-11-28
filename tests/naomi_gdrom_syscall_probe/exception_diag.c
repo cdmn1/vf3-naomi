@@ -437,6 +437,7 @@ RT void vf3_diag_exception_draw_once(void) {
 }
 
 RT void vf3_diag_exception_display(void) {
-    show_exception();
+    /* Use the isolated MMIO-derived renderer proven by the v197 probe. */
+    vf3_diag_exception_draw_once();
     for(;;) __asm__ volatile("nop");
 }
