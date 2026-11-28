@@ -52,11 +52,16 @@ resident high-RAM chainloader:
 4. Invalidates the SH-4 instruction cache for the copied code.
 5. Sets the Dreamcast startup CPU context and displays the final handoff
    checkpoint.
-6. Deliberately executes `TRAPA #0x3F` immediately before the retail entry
-   call. The expected result is the resident red-background / white-and-green
-   rectangle exception screen. This proves that the resident exception vector,
-   persistent stack, and renderer still work after the retail image copy and
-   CPU-context setup. This diagnostic build intentionally does **not** enter
+6. Writes two small raw framebuffer checkpoints after the final SH-4 status
+   register and general-register setup: a yellow bar at the top around x=64,
+   then a cyan bar around x=112. It then executes `TRAPA #0x3F` immediately
+   before the retail entry call. The stackless resident exception handler
+   should add a white block at the upper-left and a green block directly below
+   it, over the blue final-handoff background. The yellow/cyan bars prove that
+   execution reached the instructions after the final SR write and after the
+   GPR clear, respectively. If the bars appear but the white/green blocks do
+   not, the remaining fault is at exception dispatch/entry in the final
+   handoff context. This diagnostic build intentionally does **not** enter
    `1ST_READ.BIN`; the TRAPA is removed in the subsequent retail-start build.
 
 The resident GD-ROM bridge remains in `0x8D000000–0x8D030000` so subsequent
