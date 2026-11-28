@@ -1,6 +1,6 @@
     .section .vf3_resident_text,"ax"
     .align 2
-    .macro VF3_RAW_MARK x, color1555, color565
+    .macro VF3_RAW_MARK offset, color1555, color565
     mov.l .Lfbreg_addr,r0
     mov.l @r0,r1
     mov.l .Lfb_mask,r2
@@ -20,7 +20,8 @@
 1:
     mov.l \color565,r4
 2:
-    add #\x,r1
+    mov.l \offset,r6
+    add r6,r1
     mov #32,r5
 3:
     mov.w r4,@r1
@@ -110,7 +111,7 @@ vf3_gd_chainload:
     /* v225: raw framebuffer checkpoints after privileged-state changes.
        These do not call C or use the stack. Yellow = VBR/FPSCR set,
        cyan = SR write completed, magenta = GPR clear completed. */
-    VF3_RAW_MARK 128, .Lyellow_1555, .Lyellow_565
+    VF3_RAW_MARK .Lmark_offset_yellow, .Lyellow_1555, .Lyellow_565
 
     mov #0,r1
     mov r1,r2
@@ -127,7 +128,7 @@ vf3_gd_chainload:
     mov r1,r13
     mov r1,r14
 
-    VF3_RAW_MARK 224, .Lcyan_1555, .Lcyan_565
+    VF3_RAW_MARK .Lmark_offset_cyan, .Lcyan_1555, .Lcyan_565
 
     trapa #0x3f
     nop
@@ -140,6 +141,8 @@ vf3_gd_chainload:
     nop
 
     .align 4
+.Lmark_offset_yellow: .long 128
+.Lmark_offset_cyan:   .long 224
 .Lyellow_1555: .long 0x00007fe0
 .Lyellow_565:  .long 0x0000ffe0
 .Lcyan_1555:   .long 0x000003ff
