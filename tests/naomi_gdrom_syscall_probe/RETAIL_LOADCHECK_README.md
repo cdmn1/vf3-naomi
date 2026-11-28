@@ -50,13 +50,18 @@ resident high-RAM chainloader:
 3. Copies the verified 1,179,648-byte retail executable from staging RAM to
    its Dreamcast load address, `0x8C010000`.
 4. Invalidates the SH-4 instruction cache for the copied code.
-5. Sets the Dreamcast startup CPU context and calls the retail entry point,
-   matching the established replacement-IP bootstrap handoff convention.
+5. Sets the Dreamcast startup CPU context and displays the final handoff
+   checkpoint.
+6. Deliberately executes `TRAPA #0x3F` immediately before the retail entry
+   call. The expected result is the resident red-background / white-and-green
+   rectangle exception screen. This proves that the resident exception vector,
+   persistent stack, and renderer still work after the retail image copy and
+   CPU-context setup. This diagnostic build intentionally does **not** enter
+   `1ST_READ.BIN`; the TRAPA is removed in the subsequent retail-start build.
 
 The resident GD-ROM bridge remains in `0x8D000000–0x8D030000` so subsequent
-retail GD-ROM requests can still be serviced. This is the first actual
-retail boot attempt, not proof that all later GDFS, audio, or game-runtime
-operations are compatible.
+retail GD-ROM requests can still be serviced. Passing this checkpoint does
+not yet prove retail game startup or later GDFS, audio, or runtime compatibility.
 
 No serial connection is required. No commercial game assets are committed to
 the repository or included in GitHub Actions artifacts.
