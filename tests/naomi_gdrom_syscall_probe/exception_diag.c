@@ -12,6 +12,7 @@
 
 typedef struct { uint32_t spc, ssr, sgr, expevt, tea, sr; } vf3_exception_info_t;
 volatile vf3_exception_info_t vf3_exception_info RD;
+volatile uint32_t vf3_exception_stack_top RD = 0x8d0f0000u;
 static volatile uint32_t w RD, h RD, pm RD, active RD, calls RD;
 static volatile uint32_t screen_w RD, screen_h RD, screen_pm RD;
 static volatile uint32_t op RD, arg0 RD, arg1 RD, arg2 RD, cmd RD, fad RD, sectors RD, dest RD;
@@ -336,6 +337,12 @@ static RT void show_exception(void) {
         for(uint32_t x=8u;x<56u;x++)
             fb[y*screen_w+x]=0x07e0u;
     }
+}
+
+RT uint32_t vf3_diag_set_exception_stack(uint32_t stack_top) {
+    if (stack_top < 0x8c000000u || (stack_top & 15u) != 0u) return 0u;
+    vf3_exception_stack_top = stack_top;
+    return 1u;
 }
 
 RT uint32_t vf3_diag_prepare(uint32_t width,uint32_t height,uint32_t pixel_mode) {
