@@ -412,35 +412,21 @@ RT void vf3_diag_exception_draw_once(void) {
     volatile uint16_t *raw=(volatile uint16_t *)(uintptr_t)(VRAM|(base&0x007fffffu));
 
     /*
-     * v194: bracket each operation by overwriting the SAME framebuffer
-     * marker. The final visible colour identifies the last completed step.
-     * This avoids ambiguity from separate marker addresses or widths.
+     * v195 isolates the second framebuffer write. Keep the known-good
+     * initial register reads and mode validation, then draw two separate
+     * blocks using the same raw pointer and stride. No rereads, resident
+     * global stores, helper calls, or full-screen clear follow the blocks.
+     *
+     * Red at x=8..39 means the first block was written.
+     * White at x=48..79 means the second block was also written.
      */
-#define MARK(c) do { \
-    for(uint32_t my=8u;my<24u;my++) \
-        for(uint32_t mx=8u;mx<40u;mx++) raw[my*width+mx]=(uint16_t)(c); \
-} while(0)
+    for(uint32_t y=8u;y<24u;y++)
+        for(uint32_t x=8u;x<40u;x++)
+            raw[y*width+x]=0xf800u;
 
-    MARK(0xf800u);                 /* Initial raw framebuffer write: red. */
-    MARK(0xffffu);                 /* Second raw write: white. */
-    uint32_t cfg2=*cfgp;           /* FBCFG reread. */
-    MARK(0x07e0u);                 /* FBCFG read completed: green. */
-    uint32_t size2=*sizep;         /* FBSIZE reread. */
-    MARK(0x001fu);                 /* FBSIZE read completed: blue. */
-    uint32_t il2=*(volatile uint32_t *)(uintptr_t)ILCFG;
-    MARK(0xffe0u);                 /* ILCFG read completed: yellow. */
-
-    screen_w=((size2&0x3ffu)+1u)*2u;
-    MARK(0xf81fu);                 /* screen_w store completed: magenta. */
-    uint32_t h2=((size2>>10)&0x3ffu)+1u;
-    if(il2&0x10u) h2*=2u;
-    screen_h=h2;
-    MARK(0x07ffu);                 /* screen_h store completed: cyan. */
-    screen_pm=(cfg2>>2)&3u;
-    MARK(0xffffu);                 /* screen_pm store completed: white. */
-
-    clear(0xf800u);                /* If reached, whole screen becomes red. */
-#undef MARK
+    for(uint32_t y=8u;y<24u;y++)
+        for(uint32_t x=48u;x<80u;x++)
+            raw[y*width+x]=0xffffu;
 }
 
 RT void vf3_diag_exception_display(void) {
