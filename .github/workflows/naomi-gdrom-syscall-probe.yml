@@ -23,6 +23,12 @@ on:
       - "tests/test_vf3_asset_map_from_manifest.py"
       - ".github/workflows/naomi-gdrom-syscall-probe.yml"
   workflow_dispatch:
+    inputs:
+      inspect_retail_archive:
+        description: "Download the retail archive for an optional fresh 1ST_READ analysis"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -412,7 +418,7 @@ jobs:
           path: exception-vector-artifact/*
           if-no-files-found: error
       - name: Inspect the retail 1ST_READ.BIN entry sequence
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.inspect_retail_archive == true
         env:
           KOS_CC_BASE: ${{ github.workspace }}/.toolchain/sh-elf
         run: |
