@@ -98,6 +98,18 @@ vf3_gd_chainload:
     mov r1,r13
     mov r1,r14
     VF3_STAGE 7
+
+    /*
+     * Integration checkpoint: trigger a deliberate general exception after
+     * the full retail handoff context is established, but immediately before
+     * entering 1ST_READ.BIN. The persistent resident handler must still be
+     * reachable after image copy, CCR update, VBR/GBR/FPSCR/SR setup, and the
+     * final stage-7 diagnostic call. Remove this TRAPA for the real retail
+     * execution build once this checkpoint passes.
+     */
+    trapa #0x3f
+    nop
+
     mov.l .Lentry,r0
     jsr @r0
     mov r0,r4
