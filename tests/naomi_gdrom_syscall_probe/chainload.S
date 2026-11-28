@@ -73,6 +73,14 @@ vf3_gd_chainload:
     nop
     VF3_STAGE 6
 
+    /*
+     * Final diagnostic call must happen BEFORE changing to the retail SR.
+     * The C routine uses the normal KOS ABI and stack; calling it after
+     * setting SR.RB/MD would introduce a second exception opportunity before
+     * the deliberate TRAPA and obscure the handoff checkpoint.
+     */
+    VF3_STAGE 7
+
     /* Establish a clean Katana startup CPU context. */
     mov.l .Lvbr,r0
     ldc r0,vbr
@@ -83,10 +91,11 @@ vf3_gd_chainload:
     mov.l .Lsr,r0
     ldc r0,sr
 
-    /* Clear scratch/callee registers; r4 carries the retail entry address. */
+    /* Clear scratch/callee registers before the deliberate exception. */
     mov #0,r1
     mov r1,r2
     mov r1,r3
+    mov r1,r4
     mov r1,r5
     mov r1,r6
     mov r1,r7
@@ -97,7 +106,6 @@ vf3_gd_chainload:
     mov r1,r12
     mov r1,r13
     mov r1,r14
-    VF3_STAGE 7
 
     /*
      * Integration checkpoint: trigger a deliberate general exception after
