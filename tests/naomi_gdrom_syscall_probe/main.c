@@ -245,7 +245,7 @@ int main(void)
             exception_monitor_pass = vf3_gd_diag_set_exception_stack(
                 (uint32_t)(uintptr_t)(vf3_exception_stack + sizeof(vf3_exception_stack))) == 1u;
         if (exception_monitor_pass)
-            arch_icache_inval_range((void *)(uintptr_t)0x8c00f500u, 12u);
+            arch_icache_inval_range((uintptr_t)0x8c00f500u, 12u);
     }
     if (retail_load_pass && retail_sha_pass && ip_boot_area_pass && exception_monitor_pass) {
         /* Let the user see the successful retail hash check before replacing
