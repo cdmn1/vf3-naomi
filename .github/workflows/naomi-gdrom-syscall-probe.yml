@@ -403,7 +403,7 @@ jobs:
           cat > exception-vector-artifact/BUILD_INFO.txt <<EOF
           Target: Actual SH-4 VBR exception-vector dispatch diagnostic
           Build version: v${GITHUB_RUN_NUMBER}
-          Execution: initializes the resident vector stub, selects the validated KOS BSS stack, masks interrupts, installs VBR=0x8C00F400, and triggers TRAPA #0x3F
+          Execution: initializes the resident vector stub, selects a 4 KiB stack reserved inside the persistent 0x8D000000 resident image, masks interrupts, installs VBR=0x8C00F400, and triggers TRAPA #0x3F
           Exercises: hardware exception entry, VBR+0x100 vector stub, resident exception entry, SPC/SSR/SGR/EXPEVT/TEA/SR capture, alternate-stack switch, resident framebuffer renderer
           Expected: red background with white upper-left and green lower rectangle
           Failure modes: no renderer screen means vector dispatch or exception-entry path did not reach the resident renderer
