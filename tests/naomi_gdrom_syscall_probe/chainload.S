@@ -10,18 +10,12 @@
     .type vf3_gd_chainload,@function
 
 vf3_gd_chainload:
-    /* Checkpoint A: prove the C wrapper entered the resident assembly. */
     VF3_STAGE 1, .Ldiag_stage
     mov.l .Lchainload_p2_addr,r0
     jmp @r0
     nop
 
 .Lchainload_p2:
-    /*
-     * Checkpoint B: write a visible red marker directly through P2 MMIO/VRAM
-     * before calling the P1 diagnostic routine. The marker is independent of
-     * that C call and therefore proves the P2 instruction stream was reached.
-     */
     mov.l .Lfbreg_addr,r0
     mov.l @r0,r1
     mov.l .Lfb_mask,r2
@@ -49,11 +43,10 @@ vf3_gd_chainload:
     dt r5
     bf .Lmark_loop
 
-    /* This display update is secondary; the red VRAM stripe is the proof. */
     VF3_STAGE 2, .Ldiag_stage
     mov.l .Lstack,r15
 
-    /* Copy the exact 1,179,648-byte retail image via uncached P2 aliases. */
+    /* Copy the exact retail executable through uncached P2 aliases. */
     mov.l .Lsource_p2,r0
     mov.l .Ldest_p2,r1
     mov.l .Lword_count,r2
@@ -65,23 +58,18 @@ vf3_gd_chainload:
     bf .Lcopy
     VF3_STAGE 5
 
-    /* Match the cache invalidation used by Dreamcast IP bootstraps. */
-    mov.l .Lccr_addr,r0
-    mov.l .Lccr_value,r1
-    mov.l r1,@r0
+    /*
+     * v224 isolation: deliberately SKIP the CCR write. The standalone
+     * exception-vector probe proved the handler itself works. This tests
+     * whether the retail-bootstrap-style CCR update is what prevents
+     * exception dispatch in the final handoff context.
+     */
     nop
     nop
     VF3_STAGE 6
-
-    /*
-     * Final diagnostic call must happen BEFORE changing to the retail SR.
-     * The C routine uses the normal KOS ABI and stack; calling it after
-     * setting SR.RB/MD would introduce a second exception opportunity before
-     * the deliberate TRAPA and obscure the handoff checkpoint.
-     */
     VF3_STAGE 7
 
-    /* Establish a clean Katana startup CPU context. */
+    /* Establish the same final Katana CPU context as v223. */
     mov.l .Lvbr,r0
     ldc r0,vbr
     mov.l .Lgbr,r0
@@ -91,7 +79,6 @@ vf3_gd_chainload:
     mov.l .Lsr,r0
     ldc r0,sr
 
-    /* Clear scratch/callee registers before the deliberate exception. */
     mov #0,r1
     mov r1,r2
     mov r1,r3
@@ -107,14 +94,6 @@ vf3_gd_chainload:
     mov r1,r13
     mov r1,r14
 
-    /*
-     * Integration checkpoint: trigger a deliberate general exception after
-     * the full retail handoff context is established, but immediately before
-     * entering 1ST_READ.BIN. The persistent resident handler must still be
-     * reachable after image copy, CCR update, VBR/GBR/FPSCR/SR setup, and the
-     * final stage-7 diagnostic call. Remove this TRAPA for the real retail
-     * execution build once this checkpoint passes.
-     */
     trapa #0x3f
     nop
 
@@ -142,8 +121,6 @@ vf3_gd_chainload:
 .Lgbr:               .long 0x00000000
 .Lfpscr:             .long 0x00040001
 .Lsr:                .long 0x400000f0
-.Lccr_addr:          .long 0xff00001c
-.Lccr_value:         .long 0x00000808
 .Lentry:             .long 0x8c010000
 
     .size vf3_gd_chainload,.-vf3_gd_chainload
