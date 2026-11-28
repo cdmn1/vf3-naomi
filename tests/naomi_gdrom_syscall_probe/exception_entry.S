@@ -29,7 +29,8 @@ _vf3_exception_entry:
     mov.l @r0,r3
     shlr2 r3
     mov r3,r4
-    and #3,r4
+    mov #3,r0
+    and r0,r4
 
     mov.l .Lfbsz,r0
     mov.l @r0,r5
