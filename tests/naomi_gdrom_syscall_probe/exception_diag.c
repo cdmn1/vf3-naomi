@@ -417,23 +417,22 @@ RT void vf3_diag_exception_draw_once(void) {
     if(mode>1u || width<160u || height<120u) return;
     if(*(volatile uint32_t *)(uintptr_t)ILCFG & 0x10u) height*=2u;
     volatile uint16_t *raw=(volatile uint16_t *)(uintptr_t)(VRAM|(base&0x007fffffu));
+    uint16_t red=(mode==0u)?0x7c00u:0xf800u;
+    uint16_t white=(mode==0u)?0x7fffu:0xffffu;
+    uint16_t green=(mode==0u)?0x03e0u:0x07e0u;
 
-    /*
-     * v196 isolates rewriting the SAME framebuffer region. v195 proved
-     * that two separate blocks can be written. This test paints one block
-     * red, then overwrites those exact pixels white. No intervening MMIO
-     * rereads, resident-global stores, helper calls, or full-screen clear.
-     *
-     * Red means the first write completed; white means the overwrite
-     * completed and remained visible.
-     */
-    for(uint32_t y=8u;y<24u;y++)
-        for(uint32_t x=8u;x<40u;x++)
-            raw[y*width+x]=0xf800u;
+    /* Use only local MMIO-derived geometry and raw framebuffer writes. */
+    for(uint32_t y=0u;y<height;y++)
+        for(uint32_t x=0u;x<width;x++)
+            raw[y*width+x]=red;
 
-    for(uint32_t y=8u;y<24u;y++)
-        for(uint32_t x=8u;x<40u;x++)
-            raw[y*width+x]=0xffffu;
+    for(uint32_t y=12u;y<36u;y++)
+        for(uint32_t x=8u;x<56u;x++)
+            raw[y*width+x]=white;
+
+    for(uint32_t y=44u;y<68u;y++)
+        for(uint32_t x=8u;x<56u;x++)
+            raw[y*width+x]=green;
 }
 
 RT void vf3_diag_exception_display(void) {
