@@ -396,12 +396,6 @@ RT uint32_t vf3_diag_stack_c_test(void)
 }
 
 RT void vf3_diag_exception_draw_once(void) {
-    /*
-     * Incremental alternate-stack helper test. Each marker is written with
-     * raw MMIO-derived geometry, so it remains visible if the next helper
-     * call faults. The final clear() exercises its internal fbptr() call and
-     * full-frame loop; returning from this function is the overall pass.
-     */
     volatile uint32_t *cfgp=(volatile uint32_t *)(uintptr_t)FBCFG;
     volatile uint32_t *sizep=(volatile uint32_t *)(uintptr_t)FBSIZE;
     volatile uint32_t *basep=(volatile uint32_t *)(uintptr_t)FBREG;
@@ -413,27 +407,40 @@ RT void vf3_diag_exception_draw_once(void) {
     if(*(volatile uint32_t *)(uintptr_t)ILCFG & 0x10u) height*=2u;
     volatile uint16_t *raw=(volatile uint16_t *)(uintptr_t)(VRAM|(base&0x007fffffu));
 
-    /* Stage 0: baseline raw framebuffer write. */
+    /* Baseline: raw framebuffer write, matching v191. */
     for(uint32_t y=8u;y<24u;y++)
         for(uint32_t x=8u;x<40u;x++) raw[y*width+x]=0xf800u;
 
-    /* Stage 1: screen-mode helper, including resident-data writes. */
-    (void)refresh_screen_mode();
+    /* Re-run refresh_screen_mode's MMIO reads, marking after each store. */
+    uint32_t cfg2=*cfgp;
     for(uint32_t y=8u;y<24u;y++)
         for(uint32_t x=48u;x<80u;x++) raw[y*width+x]=0xffffu;
 
-    /* Stage 2: framebuffer-pointer helper. */
-    volatile uint16_t *via_helper=fbptr();
+    uint32_t size2=*sizep;
     for(uint32_t y=8u;y<24u;y++)
-        for(uint32_t x=88u;x<120u;x++) via_helper[y*width+x]=0x07e0u;
+        for(uint32_t x=88u;x<120u;x++) raw[y*width+x]=0x07e0u;
 
-    /* Stage 3: RGB conversion helper. */
-    uint16_t bg=rgb(45u,0u,0u);
+    uint32_t il2=*(volatile uint32_t *)(uintptr_t)ILCFG;
     for(uint32_t y=8u;y<24u;y++)
-        for(uint32_t x=128u;x<160u;x++) raw[y*width+x]=bg;
+        for(uint32_t x=128u;x<160u;x++) raw[y*width+x]=0x001fu;
 
-    /* Stage 4: clear helper (calls fbptr and writes the full frame). */
-    clear(bg);
+    /* Isolate writes to resident globals, one at a time. */
+    screen_w=((size2&0x3ffu)+1u)*2u;
+    for(uint32_t y=8u;y<24u;y++)
+        for(uint32_t x=168u;x<200u;x++) raw[y*width+x]=0xffe0u;
+
+    uint32_t h2=((size2>>10)&0x3ffu)+1u;
+    if(il2&0x10u) h2*=2u;
+    screen_h=h2;
+    for(uint32_t y=8u;y<24u;y++)
+        for(uint32_t x=208u;x<240u;x++) raw[y*width+x]=0xf81fu;
+
+    screen_pm=(cfg2>>2)&3u;
+    for(uint32_t y=8u;y<24u;y++)
+        for(uint32_t x=248u;x<280u;x++) raw[y*width+x]=0x07ffu;
+
+    /* Finally exercise the helper call and full-frame loop. */
+    clear(0xf800u);
 }
 RT void vf3_diag_exception_display(void) {
     show_exception();
