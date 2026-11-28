@@ -99,14 +99,14 @@ vf3_gd_chainload:
     VF3_STAGE 7
 
     /*
-     * v229 isolation: keep the KOS CPU status/FPSCR/general registers intact.
-     * Install only the resident VBR, then trigger TRAPA. This separates
-     * exception dispatch after retail image copy from the later CPU-context
-     * mutations (GBR, FPSCR, SR, and GPR clearing).
+     * v231 isolation: bypass exception-vector dispatch completely.
+     * Enter the same resident stackless handler by its uncached P2 alias.
+     * If its white/green blocks appear, post-copy execution and the handler
+     * are sound and the remaining fault is specifically VBR/TRAPA dispatch.
      */
-    mov.l .Lvbr,r0
-    ldc r0,vbr
-    trapa #0x3f
+    VF3_RAW_MARK .Lmark_offset_yellow, .Lyellow_1555, .Lyellow_565
+    mov.l .Lhandler_p2,r0
+    jmp @r0
     nop
 
     mov.l .Lentry,r0
@@ -139,6 +139,7 @@ vf3_gd_chainload:
 .Lgbr:               .long 0x00000000
 .Lfpscr:             .long 0x00040001
 .Lsr:                .long 0x400000f0
+.Lhandler_p2:       .long 0xad000000 + (_vf3_exception_entry - 0x8d000000)
 .Lentry:             .long 0x8c010000
 
     .size vf3_gd_chainload,.-vf3_gd_chainload
