@@ -412,20 +412,20 @@ RT void vf3_diag_exception_draw_once(void) {
     volatile uint16_t *raw=(volatile uint16_t *)(uintptr_t)(VRAM|(base&0x007fffffu));
 
     /*
-     * v195 isolates the second framebuffer write. Keep the known-good
-     * initial register reads and mode validation, then draw two separate
-     * blocks using the same raw pointer and stride. No rereads, resident
-     * global stores, helper calls, or full-screen clear follow the blocks.
+     * v196 isolates rewriting the SAME framebuffer region. v195 proved
+     * that two separate blocks can be written. This test paints one block
+     * red, then overwrites those exact pixels white. No intervening MMIO
+     * rereads, resident-global stores, helper calls, or full-screen clear.
      *
-     * Red at x=8..39 means the first block was written.
-     * White at x=48..79 means the second block was also written.
+     * Red means the first write completed; white means the overwrite
+     * completed and remained visible.
      */
     for(uint32_t y=8u;y<24u;y++)
         for(uint32_t x=8u;x<40u;x++)
             raw[y*width+x]=0xf800u;
 
     for(uint32_t y=8u;y<24u;y++)
-        for(uint32_t x=48u;x<80u;x++)
+        for(uint32_t x=8u;x<40u;x++)
             raw[y*width+x]=0xffffu;
 }
 
