@@ -141,7 +141,7 @@ vf3_gd_chainload:
 .Lvbr:               .long 0x8c00f400
 .Lgbr:               .long 0x00000000
 .Lfpscr:             .long 0x00040001
-.Lsr:                .long 0x600000f0
+.Lsr:                .long 0x400000f0
 .Lccr_addr:          .long 0xff00001c
 .Lccr_value:         .long 0x00000808
 .Lentry:             .long 0x8c010000
