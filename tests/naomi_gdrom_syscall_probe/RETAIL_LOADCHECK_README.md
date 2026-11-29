@@ -44,31 +44,31 @@ After displaying the successful result for approximately three seconds, the
 resident high-RAM chainloader:
 
 1. Installs and verifies a BSD-licensed replacement Dreamcast IP.BIN template
-   at `0x8C008000`, including the reserved boot-area range expected by retail
-   startup code.
-2. Invalidates cached lines covering the destination.
-3. Copies the verified 1,179,648-byte retail executable from staging RAM to
+   at `0x8C008000`.
+2. Copies the verified 1,179,648-byte retail executable from staging RAM to
    its Dreamcast load address, `0x8C010000`.
-4. Invalidates the SH-4 instruction cache for the copied code.
-5. Sets the Dreamcast startup CPU context and displays the final handoff
-   checkpoint.
-6. Writes two small raw framebuffer checkpoints after the final SH-4 status
-   register and general-register setup: a yellow bar at the top around x=64,
-   then a cyan bar around x=112. It then executes `TRAPA #0x3F` immediately
-   before the retail entry call. The stackless resident exception handler
-   should add a white block at the upper-left and a green block directly below
-   it, over the blue final-handoff background. The yellow/cyan bars prove that
-   execution reached the instructions after the final SR write and after the
-   GPR clear, respectively. If the bars appear but the white/green blocks do
-   not, the remaining fault is at exception dispatch/entry in the final
-   handoff context. This diagnostic build intentionally does **not** enter
-   `1ST_READ.BIN`; the TRAPA is removed in the subsequent retail-start build.
+3. Invalidates cached lines covering both the IP.BIN boot area and the retail
+   executable.
+4. Masks interrupts and transfers control to IP.BIN Bootstrap 1 at
+   `0x8C00B800`. This deliberately skips the BIOS-owned license-screen stage
+   at `0x8C008300`; Bootstrap 1 is expected to continue through Bootstrap 2
+   and then transfer control to retail `1ST_READ.BIN`.
+
+**This v235 build is the first actual attempt to execute the IP.BIN bootstrap
+and reach the retail executable.** Earlier builds stopped at diagnostic
+checkpoints or attempted an incorrect direct entry. A successful GitHub build
+only confirms that the image compiled and packaged; it does not prove that the
+bootstrap or game will run. There is no on-screen checkpoint after the final
+jump, so a black/red screen still means the retail handoff has not been
+verified.
 
 The resident GD-ROM bridge remains in `0x8D000000–0x8D030000` so subsequent
-retail GD-ROM requests can still be serviced. Passing this checkpoint does
-not yet prove retail game startup or later GDFS, audio, or runtime compatibility.
+retail GD-ROM requests can be serviced if startup reaches them. Even a
+successful transition into the game executable would not yet prove later GDFS,
+audio, input, or full runtime compatibility.
 
 No serial connection is required. No commercial game assets are committed to
 the repository or included in GitHub Actions artifacts.
 
-The embedded replacement IP template is from Dreamcast-Projects/makeip and is distributed under the BSD 2-Clause License. See `THIRD_PARTY_NOTICES.txt` in the package.
+The embedded replacement IP template is from Dreamcast-Projects/makeip and is
+distributed under the BSD 2-Clause License. See `THIRD_PARTY_NOTICES.txt`.
