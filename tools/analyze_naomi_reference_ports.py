@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only structural reconnaissance for known-working Naomi ROM images.
+"""Read-only structural reconnaissance and NAOMI boot-header decoding for known-working ROM images.
 
 The tool deliberately emits metadata and short string/signature inventories only.
 It does not modify, repack, or redistribute the supplied ROM images.
