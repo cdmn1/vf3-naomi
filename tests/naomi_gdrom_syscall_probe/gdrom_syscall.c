@@ -9,18 +9,27 @@ static volatile uint8_t vf3_fake_mmio[0x10000];
 static uint8_t vf3_fake_guest[0x10000];
 static void *vf3_guest_pointer(uint32_t address)
 {
-    if (address < 0x0c000000u || address >= 0x0c010000u)
+    uint32_t base;
+    if (address >= 0x0c000000u && address < 0x0c010000u)
+        base = 0x0c000000u;
+    else if (address >= 0x8c000000u && address < 0x8c010000u)
+        base = 0x8c000000u;
+    else if (address >= 0xac000000u && address < 0xac010000u)
+        base = 0xac000000u;
+    else
         return 0;
-    return &vf3_fake_guest[address - 0x0c000000u];
+    return &vf3_fake_guest[address - base];
 }
 #define REG16(a) (*(volatile uint16_t *)(void *)(vf3_fake_mmio + ((a) & 0xffffu)))
 #define REG32(a) (*(volatile uint32_t *)(void *)(vf3_fake_mmio + ((a) & 0xffffu)))
 #define GUEST_WORDS(a) ((volatile uint32_t *)vf3_guest_pointer(a))
+#define GUEST_BYTES(a) ((uint8_t *)vf3_guest_pointer(a))
 #else
 #define VF3_RESIDENT_TEXT __attribute__((section(".vf3_resident_text"), noinline, used))
 #define VF3_RESIDENT_DATA __attribute__((section(".vf3_resident_data"), used))
 #define VF3_RESIDENT_RODATA __attribute__((section(".vf3_resident_rodata"), used))
 #define GUEST_WORDS(a) ((volatile uint32_t *)(uintptr_t)(a))
+#define GUEST_BYTES(a) ((uint8_t *)(uintptr_t)(a))
 #endif
 #include "gdrom_syscall.h"
 #define VF3_ASSET_MAP_IMPLEMENTATION
@@ -56,12 +65,42 @@ typedef struct {
 
 static uint32_t saved_service VF3_RESIDENT_DATA;
 static vf3_gd_state gd VF3_RESIDENT_DATA = {0};
+/* NAOMI's reference BIOS exposes a 128 KiB FlashROM map. Keep a volatile
+   session-local copy so VF3 can read/write/delete settings without touching
+   cabinet firmware storage. */
+static uint8_t vf3_flashrom[0x20000] VF3_RESIDENT_DATA;
+static uint32_t vf3_flashrom_initialized VF3_RESIDENT_DATA;
+static volatile uint32_t vf3_bios_error_args[4] VF3_RESIDENT_DATA;
+static const uint32_t vf3_flashrom_starts[5] VF3_RESIDENT_RODATA = {
+    0x1a000u, 0x18000u, 0x1c000u, 0x10000u, 0x00000u
+};
+static const uint32_t vf3_flashrom_sizes[5] VF3_RESIDENT_RODATA = {
+    0x02000u, 0x02000u, 0x04000u, 0x08000u, 0x10000u
+};
+extern uint32_t vf3_bios_font_vector(void);
 
 static VF3_RESIDENT_TEXT void vf3_zero(void *memory, size_t bytes)
 {
     volatile uint8_t *p = (volatile uint8_t *)memory;
     while (bytes--)
         *p++ = 0;
+}
+
+static VF3_RESIDENT_TEXT void vf3_fill(void *memory, uint8_t value, size_t bytes)
+{
+    volatile uint8_t *p = (volatile uint8_t *)memory;
+    while (bytes--)
+        *p++ = value;
+}
+
+static VF3_RESIDENT_TEXT void vf3_copy_bytes(void *destination,
+                                              const void *source,
+                                              size_t bytes)
+{
+    volatile uint8_t *d = (volatile uint8_t *)destination;
+    const volatile uint8_t *s = (const volatile uint8_t *)source;
+    while (bytes--)
+        *d++ = *s++;
 }
 
 static VF3_RESIDENT_TEXT void invalidate_destination(uint32_t dest, uint32_t bytes)
@@ -315,16 +354,113 @@ static VF3_RESIDENT_TEXT uint32_t vf3_gd_syscall_handler(uint32_t r4, uint32_t r
     }
 }
 
+static VF3_RESIDENT_TEXT uint32_t vf3_bios_sysinfo_handler(
+    uint32_t r4, uint32_t r5, uint32_t r6, uint32_t r7)
+{
+    uint8_t *id = GUEST_BYTES(0x8c000068u);
+    (void)r4; (void)r5; (void)r6;
+    if (r7 == 0u) {
+        if (!id) return (uint32_t)-1;
+        id[0]=0x11u; id[1]=0x22u; id[2]=0x33u; id[3]=0x44u;
+        id[4]=0x55u; id[5]=0x66u; id[6]=0x77u; id[7]=0x88u;
+        return 0u;
+    }
+    if (r7 == 3u)
+        return 0x8c000068u;
+    /* The working Ikaruga bootstrap returns -1 for the optional icon
+       operation (selector 2); VF3's observed caller continues regardless. */
+    return (uint32_t)-1;
+}
+
+static VF3_RESIDENT_TEXT uint32_t vf3_bios_flashrom_handler(
+    uint32_t r4, uint32_t r5, uint32_t r6, uint32_t r7)
+{
+    uint8_t *buffer;
+    if (r7 == 0u) {
+        volatile uint32_t *info;
+        if (r4 > 4u) return (uint32_t)-1;
+        info = GUEST_WORDS(r5);
+        if (!info) return (uint32_t)-1;
+        info[0] = vf3_flashrom_starts[r4];
+        info[1] = vf3_flashrom_sizes[r4];
+        return 0u;
+    }
+    if (r7 == 1u) {
+        if (r4 > sizeof vf3_flashrom ||
+            r6 > sizeof vf3_flashrom - r4)
+            return (uint32_t)-1;
+        if (r6 == 0u) return 0u;
+        buffer = GUEST_BYTES(r5);
+        if (!buffer) return (uint32_t)-1;
+        vf3_copy_bytes(buffer, &vf3_flashrom[r4], r6);
+        return r6;
+    }
+    if (r7 == 2u) {
+        const uint8_t *source;
+        if (r4 > sizeof vf3_flashrom ||
+            r6 > sizeof vf3_flashrom - r4)
+            return (uint32_t)-1;
+        if (r6 == 0u) return 0u;
+        source = GUEST_BYTES(r5);
+        if (!source) return (uint32_t)-1;
+        for (uint32_t i=0; i<r6; ++i)
+            vf3_flashrom[r4+i] &= source[i];
+        return r6;
+    }
+    if (r7 == 3u) {
+        for (uint32_t i=0; i<5u; ++i) {
+            if (r4 == vf3_flashrom_starts[i]) {
+                vf3_fill(&vf3_flashrom[r4], 0xffu, vf3_flashrom_sizes[i]);
+                return 0u;
+            }
+        }
+        return (uint32_t)-1;
+    }
+    return (uint32_t)-1;
+}
+
+static VF3_RESIDENT_TEXT uint32_t vf3_bios_system_error_handler(
+    uint32_t r4, uint32_t r5, uint32_t r6, uint32_t r7)
+{
+    vf3_bios_error_args[0]=r4;
+    vf3_bios_error_args[1]=r5;
+    vf3_bios_error_args[2]=r6;
+    vf3_bios_error_args[3]=r7;
+#ifdef VF3_GD_HOST_TEST
+    return (uint32_t)-1;
+#else
+    vf3_diag_note_operation(0xe0u, r4, r5, r6);
+    for (;;) __asm__ volatile("nop");
+#endif
+}
+
 VF3_RESIDENT_TEXT uint32_t vf3_gd_install(void)
 {
-    volatile uint32_t *service_vector =
-        (volatile uint32_t *)(uintptr_t)0x8c0000bcu;
-    saved_service = *service_vector;
-    *service_vector = (uint32_t)(uintptr_t)vf3_gd_syscall_handler;
+#ifndef VF3_GD_HOST_TEST
+    volatile uint32_t *vector_b0 = (volatile uint32_t *)(uintptr_t)0x8c0000b0u;
+    volatile uint32_t *vector_b4 = (volatile uint32_t *)(uintptr_t)0x8c0000b4u;
+    volatile uint32_t *vector_b8 = (volatile uint32_t *)(uintptr_t)0x8c0000b8u;
+    volatile uint32_t *vector_bc = (volatile uint32_t *)(uintptr_t)0x8c0000bcu;
+    volatile uint32_t *vector_c0 = (volatile uint32_t *)(uintptr_t)0x8c0000c0u;
+    volatile uint32_t *vector_e0 = (volatile uint32_t *)(uintptr_t)0x8c0000e0u;
+    saved_service = *vector_bc;
+    *vector_b0 = (uint32_t)(uintptr_t)vf3_bios_sysinfo_handler;
+    *vector_b4 = (uint32_t)(uintptr_t)vf3_bios_font_vector;
+    *vector_b8 = (uint32_t)(uintptr_t)vf3_bios_flashrom_handler;
+    *vector_bc = (uint32_t)(uintptr_t)vf3_gd_syscall_handler;
+    *vector_c0 = (uint32_t)(uintptr_t)vf3_gd_syscall_handler;
+    *vector_e0 = (uint32_t)(uintptr_t)vf3_bios_system_error_handler;
+#else
+    saved_service = 0u;
+#endif
     vf3_zero(&gd, sizeof gd);
     gd.next_request_id = 2u;
     gd.request_id = 0xffffffffu;
     gd.status = VF3_GDC_OK;
+    if (!vf3_flashrom_initialized) {
+        vf3_fill(vf3_flashrom, 0xffu, sizeof vf3_flashrom);
+        vf3_flashrom_initialized = 1u;
+    }
     return saved_service;
 }
 
@@ -348,6 +484,9 @@ void vf3_gd_host_reset(void)
     memset((void *)vf3_fake_mmio, 0, sizeof vf3_fake_mmio);
     memset(vf3_fake_guest, 0, sizeof vf3_fake_guest);
     memset(&gd, 0, sizeof gd);
+    memset(vf3_flashrom, 0xff, sizeof vf3_flashrom);
+    vf3_flashrom_initialized = 1u;
+    memset((void *)vf3_bios_error_args, 0, sizeof vf3_bios_error_args);
     gd.next_request_id = 2u;
     gd.request_id = 0xffffffffu;
     gd.status = VF3_GDC_OK;
@@ -366,5 +505,17 @@ uint32_t vf3_gd_host_call(uint32_t r4, uint32_t r5, uint32_t r6, uint32_t r7)
 void vf3_gd_host_complete_dma(void)
 {
     REG32(SB_GDST) = 0u;
+}
+
+uint32_t vf3_gd_host_bios_call(uint32_t vector, uint32_t r4, uint32_t r5,
+                               uint32_t r6, uint32_t r7)
+{
+    switch (vector) {
+    case 0xb0u: return vf3_bios_sysinfo_handler(r4,r5,r6,r7);
+    case 0xb4u: return r4 == 0u ? 0xa0100020u : 0u;
+    case 0xb8u: return vf3_bios_flashrom_handler(r4,r5,r6,r7);
+    case 0xe0u: return vf3_bios_system_error_handler(r4,r5,r6,r7);
+    default: return (uint32_t)-1;
+    }
 }
 #endif

@@ -7,7 +7,7 @@ from pathlib import Path
 
 BASE = 0x8D000000
 TEXT_END = 0x8D010000
-WINDOW_END = 0x8D030000
+WINDOW_END = 0x8D050000
 FUNCTIONS = {
     "VF3_RESIDENT_ADDR_GD_INSTALL": "vf3_gd_install",
     "VF3_RESIDENT_ADDR_ORIGINAL_SERVICE": "vf3_gd_original_service",

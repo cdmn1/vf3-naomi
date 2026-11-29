@@ -252,7 +252,7 @@ jobs:
           assert app_loads, app
           assert all(int(row[2], 16) < 0x8d000000 for row in app_loads), app
           image_size = pathlib.Path("tests/naomi_gdrom_syscall_probe/resident_shim.bin").stat().st_size
-          assert 0x20000 < image_size <= 0x30000, hex(image_size)
+          assert 0x20000 < image_size <= 0x50000, hex(image_size)
           print(f"Resident text:   0x{text_addr:08X}")
           print(f"Resident rodata: 0x{rodata_addr:08X}")
           print(f"Resident data:   0x{data_addr:08X}")
@@ -484,19 +484,22 @@ jobs:
           ROM: ${ROM}
           Size: ${SIZE}
           SHA-256: ${SHA}
-          Syscall vector: 0x8C0000BC
+          BIOS service vectors: 0x8C0000B0/B4/B8/BC/C0/E0
           Commands: DMAREAD 0x11 and PIOREAD 0x10 both serviced by Naomi Holly DMA
           Test mapping: FAD 45150 -> NetDIMM image offset 0
-          Resident code/data/map: linked at 0x8D000000 and copied from embedded blob at runtime
+          Resident code/data/map/128 KiB FlashROM: linked at 0x8D000000 and copied from embedded blob at runtime
           KOS sbrk heap ceiling: below 0x8D000000
-          Scope: resident bridge and DMA transport probe only; not the retail game image
+          Boot path: reference-style custom NAOMI handoff; keeps IP.BIN VBR area but bypasses Dreamcast Bootstrap 2
+          BIOS services: synthetic system ID, ROM font pointer, RAM-backed 128 KiB FlashROM, GD-ROM bridge, fatal E0 handler
+          Scope: resident bridge and DMA transport probe plus retail handoff; not the retail game image
           EOF
           cat >> "$GITHUB_STEP_SUMMARY" <<EOF
           ## GD-ROM syscall bridge probe
           - ROM: ${ROM}
           - Size: ${SIZE} bytes
           - SHA-256: ${SHA}
-          - BIOS service vector: 0x8C0000BC
+          - BIOS service vectors: B0/B4/B8/BC/C0/E0
+          - Reference-style custom NAOMI handoff; IP.BIN VBR area retained, Bootstrap 2 bypassed
           - DMAREAD and PIOREAD both route through Naomi Holly DMA
           EOF
         shell: bash

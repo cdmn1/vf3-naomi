@@ -194,7 +194,7 @@ static void draw_screen(void)
     char resident_line[96];
     pvr_wait_ready(); pvr_scene_begin(); pvr_list_begin(PVR_LIST_TR_POLY);
     draw_text(32,32,"VF3 NAOMI GD-ROM SYSCALL BRIDGE");
-    draw_text(32,76,"BIOS SERVICE VECTOR: INSTALLED");
+    draw_text(32,76,"BIOS SERVICE VECTORS: B0/B4/B8/BC/C0/E0");
     draw_text(32,112,dma_pass?"DMAREAD / HOLLY DMA: PASS":"DMAREAD / HOLLY DMA: FAIL");
     draw_text(32,148,pio_bridge_pass?"PIOREAD TRANSLATED TO DMA: PASS":"PIOREAD TRANSLATED TO DMA: FAIL");
     draw_text(32,184,direct_match?"DIRECT PIO / DMA DATA MATCH: PASS":"DIRECT PIO / DMA DATA MATCH: FAIL");
@@ -206,7 +206,7 @@ static void draw_screen(void)
     draw_text(32,328,line);
     snprintf(line,sizeof line,"TEST FAD %u  CART OFFSET %08X",(unsigned)TEST_FAD,(unsigned)TEST_OFFSET);
     draw_text(32,364,line);
-    draw_text(32,388,"BOOTSTRAP 2: DIRECT ENTRY");
+    draw_text(32,388,"REFERENCE-STYLE NAOMI HANDOFF");
     snprintf(resident_line, sizeof resident_line, "IP.BIN BOOT AREA: %s", ip_boot_area_pass?"PASS":"FAIL");
     draw_text(32,412,resident_line);
     draw_text(32,436,retail_load_pass?"RETAIL 1ST_READ LOAD: PASS":"RETAIL 1ST_READ LOAD: NOT VERIFIED");
