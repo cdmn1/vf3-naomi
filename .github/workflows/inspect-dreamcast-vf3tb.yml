@@ -53,11 +53,6 @@ jobs:
           7z l "$RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z" > archive-listing.txt
           echo "VF3TB archive entries matching executable/reload names:"
           grep -Ei '(^|/)1ST_READ(\.BIN)?$|(^|/)RELOAD(\.BIN)?$' archive-listing.txt || true
-          if grep -Eiq '(^|/)RELOAD(\.BIN)?$' archive-listing.txt; then
-            echo "RELOAD_PRESENT=yes" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "RELOAD_PRESENT=no" >> "$GITHUB_STEP_SUMMARY"
-          fi
           echo "Archive size: $(stat -c %s "$RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z") bytes"
           echo "Standalone executable SHA-256 verified."
 
@@ -73,6 +68,30 @@ jobs:
           echo "Standalone 1ST_READ.BIN matches the copy inside the full archive."
           echo "Archive entry: $entry" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Extract and identify archive RELOAD.BIN
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z"
+          entry="$(7z l -slt "$archive" | awk -F' = ' '/^Path = / {p=$2} /^Size = 655360$/ {if (p ~ /(^|\/)RELOAD\.BIN$/) print p}')"
+          test -n "$entry"
+          7z x -so "$archive" "$entry" > "$RUNNER_TEMP/vf3tb-assets/RELOAD.BIN"
+          test "$(stat -c %s "$RUNNER_TEMP/vf3tb-assets/RELOAD.BIN")" -eq 655360
+          file "$RUNNER_TEMP/vf3tb-assets/RELOAD.BIN" > reload-file-type.txt
+          sha256sum "$RUNNER_TEMP/vf3tb-assets/RELOAD.BIN" > reload-sha256.txt
+          xxd -l 128 "$RUNNER_TEMP/vf3tb-assets/RELOAD.BIN" > reload-first-128-bytes.txt
+          strings -a -n 5 "$RUNNER_TEMP/vf3tb-assets/RELOAD.BIN" | head -200 > reload-strings.txt || true
+          {
+            echo "VF3TB ARCHIVE RELOAD.BIN INSPECTION"
+            echo "ARCHIVE ENTRY: $entry"
+            echo "SIZE: $(stat -c %s "$RUNNER_TEMP/vf3tb-assets/RELOAD.BIN")"
+            cat reload-file-type.txt reload-sha256.txt reload-first-128-bytes.txt
+            echo
+            echo "FIRST 200 STRINGS (minimum length 5):"
+            cat reload-strings.txt
+          } > reload-inspection.txt
+          cat reload-inspection.txt >> "$GITHUB_STEP_SUMMARY"
+
       - name: Inspect retail 1ST_READ.BIN SH-4 code
         shell: bash
         run: |
@@ -84,10 +103,11 @@ jobs:
       - name: Upload inspection reports and archive inventory only
         uses: actions/upload-artifact@v4
         with:
-          name: vf3tb-retail-1st-read-inspection-v3
+          name: vf3tb-retail-1st-read-inspection-v4
           path: |
             1st_read-inspection.txt
             1st_read-sh4-disassembly.txt
             archive-listing.txt
+            reload-inspection.txt
           if-no-files-found: error
           retention-days: 30
