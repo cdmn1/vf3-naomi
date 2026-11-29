@@ -197,6 +197,10 @@ jobs:
           pathlib.Path("tests/naomi_gdrom_syscall_probe/ip_template_data.h").write_text(header)
           print("Generated C IP template array: 32768 bytes")
           PY
+          "$GITHUB_WORKSPACE/.toolchain/sh-elf/bin/sh-elf-objdump" -D -b binary -m sh4 -EL \
+            --adjust-vma=0x8c008000 --start-address=0x8c00b800 \
+            --stop-address=0x8c010000 "$TEMPLATE" > ip-template-bootstrap-disassembly.txt
+          echo "Generated exact SH-4 disassembly for Bootstrap 1 and Bootstrap 2."
 
       - name: Compile and package GD-ROM syscall bridge probe
         env:
@@ -713,6 +717,7 @@ jobs:
           # of public Actions artifacts. This base uses the ROM-end payload
           # offset so it can be combined with the user's own local asset pack.
           mkdir -p vf3-compact-map-base
+          cp ip-template-bootstrap-disassembly.txt vf3-compact-map-base/
           cp "$ROM" "vf3-compact-map-base/vf3-naomi-assetmap-base-v${GITHUB_RUN_NUMBER}.bin"
           cp tests/naomi_gdrom_syscall_probe/vf3_asset_map.h vf3-compact-map-base/
           cp vf3-netdimm-306mb-map.json vf3-compact-map-base/
