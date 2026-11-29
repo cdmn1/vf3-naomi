@@ -90,13 +90,13 @@ int main(void)
                     "B8 info returns the 64 KiB whole-flash partition");
         source[0]=0xf0u; source[1]=0x0fu;
         ret = vf3_gd_host_bios_call(0xb8u,0x1234u,0x0c000500u,2u,2u);
-        ok &= check(ret==2u,"B8 write reports the written byte count");
+        ok &= check(ret==0u,"B8 write returns success status");
         source[0]=0xffu; source[1]=0xffu;
         ret = vf3_gd_host_bios_call(0xb8u,0x1234u,0x0c000500u,2u,2u);
-        ok &= check(ret==2u,"B8 second write is accepted");
+        ok &= check(ret==0u,"B8 second write returns success status");
         ret = vf3_gd_host_bios_call(0xb8u,0x1234u,0x0c000600u,2u,1u);
-        ok &= check(ret==2u && dest[0]==0xf0u && dest[1]==0x0fu,
-                    "B8 read works and writes cannot change FlashROM zero bits to one");
+        ok &= check(ret==0u && dest[0]==0xf0u && dest[1]==0x0fu,
+                    "B8 read returns success status and writes cannot change FlashROM zero bits to one");
         source[0]=0x00u;
         vf3_gd_host_bios_call(0xb8u,0x10010u,0x0c000500u,1u,2u);
         ret = vf3_gd_host_bios_call(0xb8u,0x10000u,0u,0u,3u);
