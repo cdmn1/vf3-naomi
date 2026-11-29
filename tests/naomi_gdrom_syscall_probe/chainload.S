@@ -29,24 +29,25 @@
     dt r5
     bf 3b
     .endm
-    /* Save the copy-loop registers around a framebuffer checkpoint.
-       VF3_RAW_MARK clobbers r0-r6; r8/r9 remain available as thresholds. */
+    /* Preserve r0-r6 in fixed IP.BIN RAM scratch; do not rely on stack. */
     .macro VF3_SAFE_MARK offset, color1555, color565
-    mov.l r0,@-r15
-    mov.l r1,@-r15
-    mov.l r2,@-r15
-    mov.l r3,@-r15
-    mov.l r4,@-r15
-    mov.l r5,@-r15
-    mov.l r6,@-r15
+    mov.l .Ldiag_scratch,r10
+    mov.l r0,@(0,r10)
+    mov.l r1,@(4,r10)
+    mov.l r2,@(8,r10)
+    mov.l r3,@(12,r10)
+    mov.l r4,@(16,r10)
+    mov.l r5,@(20,r10)
+    mov.l r6,@(24,r10)
     VF3_RAW_MARK \offset, \color1555, \color565
-    mov.l @r15+,r6
-    mov.l @r15+,r5
-    mov.l @r15+,r4
-    mov.l @r15+,r3
-    mov.l @r15+,r2
-    mov.l @r15+,r1
-    mov.l @r15+,r0
+    mov.l .Ldiag_scratch,r10
+    mov.l @(0,r10),r0
+    mov.l @(4,r10),r1
+    mov.l @(8,r10),r2
+    mov.l @(12,r10),r3
+    mov.l @(16,r10),r4
+    mov.l @(20,r10),r5
+    mov.l @(24,r10),r6
     .endm
     .macro VF3_STAGE value, diagptr=.Ldiag_stage
     mov.l \diagptr,r0
@@ -95,10 +96,29 @@ vf3_gd_chainload:
        Mask interrupts before the first destructive write so no timer/IRQ
        handler can return into code that the copy has already overwritten. */
     mov.l .Lstack,r15
+    VF3_SAFE_MARK .Lstage_offset_stack, .Lwhite_1555, .Lwhite_565
+
     stc sr,r0
     mov.l .Linterrupt_mask,r1
     or r1,r0
     ldc r0,sr
+    VF3_SAFE_MARK .Lstage_offset_sr, .Lyellow_1555, .Lyellow_565
+
+    /* Probe the first source read, destination write and read-back alone. */
+    mov.l .Lsource_p2,r0
+    mov.l @r0,r3
+    mov r3,r11
+    VF3_SAFE_MARK .Lstage_offset_source, .Lgreen_1555, .Lgreen_565
+
+    mov.l .Ldest_p2,r1
+    mov r11,r3
+    mov.l r3,@r1
+    VF3_SAFE_MARK .Lstage_offset_write, .Lcyan_1555, .Lcyan_565
+
+    mov.l @r1,r4
+    cmp/eq r11,r4
+    bf .Lcopy_probe_fail
+    VF3_SAFE_MARK .Lstage_offset_readback, .Lmagenta_1555, .Lmagenta_565
 
     /* Use only assembly checkpoints after this point. The C screen renderer
        is deliberately excluded from the destructive handoff path. */
@@ -240,14 +260,20 @@ vf3_gd_chainload:
 
 
     .align 4
-.Lcopy_progress_offset1: .long 256
-.Lcopy_progress_offset2: .long 320
-.Lcopy_progress_offset3: .long 448
-.Lcopy_progress_offset4: .long 480
+.Lstage_offset_stack: .long 256
+.Lstage_offset_sr: .long 320
+.Lstage_offset_source: .long 384
+.Lstage_offset_write: .long 448
+.Lstage_offset_readback: .long 512
+.Lcopy_progress_offset1: .long 576
+.Lcopy_progress_offset2: .long 640
+.Lcopy_progress_offset3: .long 704
+.Lcopy_progress_offset4: .long 768
 .Lcopy_progress_first:   .long 221184
 .Lcopy_progress_second:  .long 147456
 .Lcopy_progress_third:   .long 73728
 .Lcopy_progress_quarter: .long 73728
+.Ldiag_scratch: .long 0xac00f000
 .Lmark_offset_yellow: .long 128
 .Lmark_offset_white:  .long 256
 .Lmark_offset_green:  .long 384
