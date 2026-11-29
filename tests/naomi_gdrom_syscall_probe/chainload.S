@@ -151,7 +151,7 @@ vf3_gd_chainload:
     or r1,r0
     ldc r0,sr
 
-    /* Execute IP.BIN at its standard entry (loaded at 0x8C008000 + 0x300). */
+    /* Execute IP.BIN Bootstrap 1 at 0x8C00B800, skipping the BIOS-owned license-screen stage. */
     mov.l .Lip_entry,r0
     jmp @r0
     nop
@@ -186,7 +186,7 @@ vf3_gd_chainload:
 .Lentry:             .long 0x8c010000
 .Lip_base:            .long 0x8c008000
 .Lip_bytes:           .long 0x00008000
-.Lip_entry:           .long 0x8c008300
+.Lip_entry:           .long 0x8c00b800
 .Lexec_bytes:        .long 1179648
 .Lalign_mask:        .long 0xffffffe0
 .Licache_array:      .long 0xf0000000
