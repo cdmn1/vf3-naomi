@@ -86,15 +86,14 @@ vf3_gd_chainload:
     dt r2
     bf .Lcopy
     /*
-     * v233: no calls, diagnostics, or framebuffer writes after the retail
-     * image overwrites the low KOS application. Invalidate stale operand
-     * and instruction cache lines for the copied executable, then transfer
-     * control directly to the retail 1ST_READ entry (not a subroutine call).
+     * Do not call KOS or write diagnostics after the retail executable has
+     * overwritten the low application area. Flush/invalidate the boot-area
+     * and executable cache lines before entering the IP.BIN bootstrap.
      */
     /*
-     * The IP.BIN replacement was installed at 0x8C008000 through its
+     * The IP.BIN replacement is installed at 0x8C008000 through its
      * uncached P2 alias. Invalidate both data and instruction cache lines
-     * before executing its standard entry at offset 0x300.
+     * before entering Bootstrap 1 at 0x8C00B800.
      */
     mov.l .Lip_base,r4
     mov.l .Lip_bytes,r5
@@ -117,7 +116,7 @@ vf3_gd_chainload:
     bt/s .Linvalidate_ip_cache
     mov.l r7,@r6
 
-    /* Also invalidate the preloaded retail executable in case IP.BIN uses it. */
+    /* Also invalidate the preloaded retail executable in case Bootstrap 2 uses it. */
     mov.l .Lentry,r4
     mov.l .Lexec_bytes,r5
     add r4,r5
@@ -151,7 +150,7 @@ vf3_gd_chainload:
     or r1,r0
     ldc r0,sr
 
-    /* Execute IP.BIN Bootstrap 1 at 0x8C00B800, skipping the BIOS-owned license-screen stage. */
+    /* Execute IP.BIN Bootstrap 1, skipping the BIOS-owned license-screen stage. */
     mov.l .Lip_entry,r0
     jmp @r0
     nop
