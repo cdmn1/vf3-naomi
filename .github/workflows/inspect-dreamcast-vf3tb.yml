@@ -1,4 +1,4 @@
-name: Inspect retail VF3tb Dreamcast executables
+name: Inspect retail VF3tb Dreamcast executable
 
 on:
   push:
@@ -14,9 +14,9 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
-      - name: Check out VF3 Naomi
+      - name: Check out VF3 Naomi analysis tools
         uses: actions/checkout@v4
 
       - name: Install 7-Zip and SH-4 disassembler
@@ -24,80 +24,63 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y p7zip-full binutils-sh4-linux-gnu
 
-      - name: Download and verify the new Dropbox 7z archive
+      - name: Download and verify private VF3TB assets
+        env:
+          ASSETS_TOKEN: ${{ secrets.NAOMI_ASSETS_TOKEN }}
+          ARCHIVE_URL: "https://api.github.com/repos/cdmn1/naomi-reference-assets/releases/assets/809001839"
+          ARCHIVE_SHA256: "fec8ef894ba0995fbed715168fe91017865496e8f11c80ed5931225069ee83e2"
+          EXECUTABLE_URL: "https://api.github.com/repos/cdmn1/naomi-reference-assets/releases/assets/809017985"
+          EXECUTABLE_SHA256: "37f38dd9a47b785f526157c4a1674ca75322f0de1342f64bbf33c88d128e4b32"
+        shell: bash
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 --retry-all-errors --user-agent "Mozilla/5.0" \
-            "https://www.dropbox.com/scl/fi/axraudzw49jtr8rzat9wc/dc-vf3tb-usa.7z?rlkey=k6uxeattji64870k5z48v93vs&st=0qedcncl&dl=1" \
-            --output dc-vf3tb-usa.7z
-          echo "Dropbox response details:"
-          file dc-vf3tb-usa.7z
-          ls -lh dc-vf3tb-usa.7z
-          7z t dc-vf3tb-usa.7z
-          7z l -slt dc-vf3tb-usa.7z > archive-listing.txt
-          python3 - <<'PY'
-          from pathlib import PurePosixPath
-          records = []
-          current = {}
-          with open("archive-listing.txt", encoding="utf-8", errors="replace") as listing:
-              for raw in listing:
-                  line = raw.strip()
-                  if not line:
-                      if current:
-                          records.append(current)
-                          current = {}
-                      continue
-                  if line.startswith("Path = "):
-                      current["Path"] = line[len("Path = "):]
-                  elif line.startswith("Size = "):
-                      current["Size"] = line[len("Size = "):]
-          if current:
-              records.append(current)
+          if [ -z "${ASSETS_TOKEN:-}" ]; then
+            echo "::error::Missing NAOMI_ASSETS_TOKEN repository secret."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/vf3tb-assets"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            --header "Authorization: Bearer $ASSETS_TOKEN" \
+            --header "Accept: application/octet-stream" \
+            "$ARCHIVE_URL" --output "$RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            --header "Authorization: Bearer $ASSETS_TOKEN" \
+            --header "Accept: application/octet-stream" \
+            "$EXECUTABLE_URL" --output "$RUNNER_TEMP/vf3tb-assets/1ST_READ.BIN"
+          echo "$ARCHIVE_SHA256  $RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z" | sha256sum --check
+          echo "$EXECUTABLE_SHA256  $RUNNER_TEMP/vf3tb-assets/1ST_READ.BIN" | sha256sum --check
+          7z t "$RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z"
+          7z l "$RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z" > "$RUNNER_TEMP/vf3tb-assets/archive-listing.txt"
+          grep -i '1ST_READ.BIN' "$RUNNER_TEMP/vf3tb-assets/archive-listing.txt" | head -5
+          echo "Archive size: $(stat -c %s "$RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z") bytes"
+          echo "Standalone executable SHA-256 verified."
 
-          def find(name, size):
-              matches = []
-              for record in records:
-                  path = record.get("Path", "").replace("\\\\", "/")
-                  if PurePosixPath(path).name == name and record.get("Size") == str(size):
-                      matches.append(record["Path"])
-              if len(matches) != 1:
-                  raise SystemExit(f"Expected one {name} entry of {size} bytes; found {len(matches)}")
-              return matches[0]
-
-          open("first_read.path", "w").write(find("1ST_READ.BIN", 1179648))
-          open("reload.path", "w").write(find("RELOAD.BIN", 655360))
-          PY
-          entry="$(cat first_read.path)"
+      - name: Cross-check standalone executable against archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z"
+          entry="$(7z l -slt "$archive" | awk -F' = ' '/^Path = / {p=$2} /^Size = 1179648$/ {print p}')"
           test -n "$entry"
-          7z x -so dc-vf3tb-usa.7z "$entry" > 1ST_READ.BIN
-          test "$(stat -c %s 1ST_READ.BIN)" = "1179648"
-          sha256sum 1ST_READ.BIN | tee executable.sha256
-          test "$(cut -d' ' -f1 executable.sha256)" = "37f38dd9a47b785f526157c4a1674ca75322f0de1342f64bbf33c88d128e4b32"
-          printf 'Extracted executable: %s\n' "$entry" >> "$GITHUB_STEP_SUMMARY"
-          printf 'Archive size: %s bytes\n' "$(stat -c %s dc-vf3tb-usa.7z)" >> "$GITHUB_STEP_SUMMARY"
-          printf '1ST_READ.BIN SHA-256: %s\n' "$(cut -d' ' -f1 executable.sha256)" >> "$GITHUB_STEP_SUMMARY"
+          7z x -so "$archive" "$entry" > "$RUNNER_TEMP/vf3tb-assets/archive-1ST_READ.BIN"
+          cmp "$RUNNER_TEMP/vf3tb-assets/1ST_READ.BIN" "$RUNNER_TEMP/vf3tb-assets/archive-1ST_READ.BIN"
+          echo "Standalone 1ST_READ.BIN matches the copy inside the full archive."
+          echo "Archive entry: $entry" >> "$GITHUB_STEP_SUMMARY"
 
-          reload_entry="$(cat reload.path)"
-          test -n "$reload_entry"
-          7z x -so dc-vf3tb-usa.7z "$reload_entry" > RELOAD.BIN
-          test "$(stat -c %s RELOAD.BIN)" = "655360"
-          sha256sum RELOAD.BIN | tee reload.sha256
-          printf 'Extracted second-stage module: %s\n' "$reload_entry" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Inspect 1ST_READ and RELOAD SH-4 code
+      - name: Inspect retail 1ST_READ.BIN SH-4 code
+        shell: bash
         run: |
           set -euo pipefail
+          cp "$RUNNER_TEMP/vf3tb-assets/1ST_READ.BIN" ./1ST_READ.BIN
           python3 tools/inspect_vf3tb_executable.py 1ST_READ.BIN
-          python3 tools/inspect_vf3tb_executable.py RELOAD.BIN
-          cat 1st_read-inspection.txt reload-inspection.txt >> "$GITHUB_STEP_SUMMARY"
+          cat 1st_read-inspection.txt >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload inspection reports (not copyrighted executables)
+      - name: Upload inspection reports only
         uses: actions/upload-artifact@v4
         with:
-          name: vf3tb-dreamcast-executable-inspection-7z-v1
+          name: vf3tb-retail-1st-read-inspection-v2
           path: |
             1st_read-inspection.txt
-            reload-inspection.txt
-            executable.sha256
-            reload.sha256
+            1st_read-sh4-disassembly.txt
           if-no-files-found: error
+          retention-days: 30
