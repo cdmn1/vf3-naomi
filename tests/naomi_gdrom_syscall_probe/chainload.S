@@ -150,7 +150,7 @@ vf3_gd_chainload:
     or r1,r0
     ldc r0,sr
 
-    /* Execute IP.BIN Bootstrap 1, skipping the BIOS-owned license-screen stage. */
+    /* Enter Bootstrap 2 directly. Bootstrap 1 contains extra Dreamcast BIOS-vector calls; NAOMI does not provide that BIOS path. Bootstrap 2 self-initializes the SH-4 and launches 1ST_READ.BIN. */
     mov.l .Lip_entry,r0
     jmp @r0
     nop
@@ -185,7 +185,7 @@ vf3_gd_chainload:
 .Lentry:             .long 0x8c010000
 .Lip_base:            .long 0x8c008000
 .Lip_bytes:           .long 0x00008000
-.Lip_entry:           .long 0x8c00b800
+.Lip_entry:           .long 0x8c00e000
 .Lexec_bytes:        .long 1179648
 .Lalign_mask:        .long 0xffffffe0
 .Licache_array:      .long 0xf0000000
