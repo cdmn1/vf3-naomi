@@ -45,13 +45,16 @@ resident high-RAM chainloader:
 
 1. Installs and verifies a BSD-licensed replacement Dreamcast IP.BIN template
    at `0x8C008000`.
-2. Copies the verified 1,179,648-byte retail executable from staging RAM to
-   its Dreamcast load address, `0x8C010000`.
-3. Invalidates cached lines covering both the IP.BIN boot area and the retail
-   executable.
-4. Masks interrupts and transfers control directly to IP.BIN Bootstrap 2 at
-   `0x8C00E000`. Bootstrap 2 performs its own cache, stack, SR, VBR, and FPSCR
-   setup, then transfers control to retail `1ST_READ.BIN` at `0x8C010000`.
+2. Masks interrupts **before overwriting the running NAOMI application**, so
+   timer/IRQ handlers cannot return into code replaced by the retail image.
+3. Copies the verified 1,179,648-byte retail executable from staging RAM to
+   its Dreamcast load address, `0x8C010000`, and copies a position-independent
+   checkpoint shim into the unused IP.BIN gap at `0x8C00E200`.
+4. Invalidates cached lines covering both the IP.BIN boot area and the retail
+   executable, then jumps to the copied shim. The shim marks its entry and
+   jumps to IP.BIN Bootstrap 2 at `0x8C00E000`. Bootstrap 2 performs its own
+   cache, stack, SR, VBR, and FPSCR setup, then transfers control to retail
+   `1ST_READ.BIN` at `0x8C010000`.
    Bootstrap 1 is deliberately bypassed: the replacement template's Bootstrap
    1 includes extra Dreamcast BIOS-vector calls (including `0x8C0000E0`), while
    this target is running under the NAOMI BIOS and supplies only the GD-ROM
