@@ -377,8 +377,8 @@ vf3_gd_chainload:
      */
 .Lretail_stage2_call2_hook:
     sts.l pr,@-r15
-    mov.l .Lretail_stage2_call2_original,r0
-    jsr @r0
+    mov.l .Lretail_stage2_call2_original,r2
+    jsr @r2
     nop
     mov.l r0,@-r15
     mov.l r1,@-r15
@@ -393,6 +393,11 @@ vf3_gd_chainload:
     mov.l .Ldiag_install_addr,r0
     jsr @r0
     nop
+    mov.l .Lretail_stage2_call2_source_literal_addr,r1
+    mov.l .Lretail_stage2_call2_original_offset,r2
+    mov.l r2,@r1
+    mov.l .Lretail_stage2_call2_dest_literal_addr,r1
+    mov.l r2,@r1
     mov.l @r15+,r0
     ldc r0,sr
     mov.l @r15+,r7
@@ -403,19 +408,14 @@ vf3_gd_chainload:
     mov.l @r15+,r2
     mov.l @r15+,r1
     mov.l @r15+,r0
-    mov.l .Lretail_stage2_call2_source_literal_addr,r1
-    mov.l .Lretail_stage2_call2_original_offset,r2
-    mov.l r2,@r1
-    mov.l .Lretail_stage2_call2_dest_literal_addr,r1
-    mov.l r2,@r1
     lds.l @r15+,pr
     rts
     nop
 
 .Lretail_stage2_call3_hook:
     sts.l pr,@-r15
-    mov.l .Lretail_stage2_call3_original,r0
-    jsr @r0
+    mov.l .Lretail_stage2_call3_original,r2
+    jsr @r2
     nop
     mov.l r0,@-r15
     mov.l r1,@-r15
@@ -430,6 +430,11 @@ vf3_gd_chainload:
     mov.l .Ldiag_install_addr,r0
     jsr @r0
     nop
+    mov.l .Lretail_stage2_call3_source_literal_addr,r1
+    mov.l .Lretail_stage2_call3_original_offset,r2
+    mov.l r2,@r1
+    mov.l .Lretail_stage2_call3_dest_literal_addr,r1
+    mov.l r2,@r1
     mov.l @r15+,r0
     ldc r0,sr
     mov.l @r15+,r7
@@ -440,11 +445,6 @@ vf3_gd_chainload:
     mov.l @r15+,r2
     mov.l @r15+,r1
     mov.l @r15+,r0
-    mov.l .Lretail_stage2_call3_source_literal_addr,r1
-    mov.l .Lretail_stage2_call3_original_offset,r2
-    mov.l r2,@r1
-    mov.l .Lretail_stage2_call3_dest_literal_addr,r1
-    mov.l r2,@r1
     lds.l @r15+,pr
     rts
     nop
