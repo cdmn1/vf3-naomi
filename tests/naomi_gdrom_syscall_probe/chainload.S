@@ -39,7 +39,7 @@
     mov.l r4,@-r15
     mov.l r5,@-r15
     mov.l r6,@-r15
-    VF3_RAW_MARK \\offset, \\color1555, \\color565
+    VF3_RAW_MARK \offset, \color1555, \color565
     mov.l @r15+,r6
     mov.l @r15+,r5
     mov.l @r15+,r4
@@ -117,8 +117,6 @@ vf3_gd_chainload:
     mov.l r3,@r1
     add #4,r1
     dt r2
-    cmp/eq r8,r2
-    bf .Lcopy_no_checkpoint
     cmp/eq r8,r2
     bf .Lcopy_no_checkpoint
     /* Checkpoint color is selected from the current remaining-word count. */
