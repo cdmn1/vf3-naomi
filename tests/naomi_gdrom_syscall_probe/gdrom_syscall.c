@@ -393,7 +393,8 @@ static VF3_RESIDENT_TEXT uint32_t vf3_bios_flashrom_handler(
         buffer = GUEST_BYTES(r5);
         if (!buffer) return (uint32_t)-1;
         vf3_copy_bytes(buffer, &vf3_flashrom[r4], r6);
-        return r6;
+        /* Naomi BIOS FlashROM calls return status, not a byte count. */
+        return 0u;
     }
     if (r7 == 2u) {
         const uint8_t *source;
@@ -405,7 +406,7 @@ static VF3_RESIDENT_TEXT uint32_t vf3_bios_flashrom_handler(
         if (!source) return (uint32_t)-1;
         for (uint32_t i=0; i<r6; ++i)
             vf3_flashrom[r4+i] &= source[i];
-        return r6;
+        return 0u;
     }
     if (r7 == 3u) {
         for (uint32_t i=0; i<5u; ++i) {
