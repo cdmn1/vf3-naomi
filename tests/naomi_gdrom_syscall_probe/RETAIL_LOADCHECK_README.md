@@ -57,20 +57,21 @@ resident high-RAM chainloader:
    this target is running under the NAOMI BIOS and supplies only the GD-ROM
    service bridge needed by the retail executable.
 
-**Important handoff correction:** the previous chainload builds installed an
-exception-monitor vector at `0x8C00F500` / `0x8C00F800`, which overlaps
-Dreamcast IP.BIN Bootstrap 2 at `0x8C00E000–0x8C00FFFF`. That overwrote part
-of Bootstrap 2 before it could run and explains the repeated red-screen
-results. The current handoff path no longer calls that monitor setup and
-preserves Bootstrap 2 intact. The on-screen diagnostic now labels this
-`BOOTSTRAP 2: PRESERVED`.
+**Handoff findings:** the earlier exception-monitor vector at
+`0x8C00F500` / `0x8C00F800` overlapped Bootstrap 2 and has been removed.
+That correction alone did not resolve the red screen in v239.
 
-A successful GitHub build only confirms that the image compiled and packaged;
-it does not prove that the bootstrap or game will run. There is no on-screen
-checkpoint after the final jump, so a black/red screen still means the retail
-handoff has not been verified. This is the first build with the identified
-Bootstrap 2 overwrite removed; the next Flycast run is the decisive test of
-whether the IP.BIN bootstrap reaches the retail executable.
+The exact SH-4 disassembly of the pinned IP template is included as
+`ip-template-bootstrap-disassembly.txt`. It shows that Bootstrap 1 contains
+additional initialization code and a conditional indirect call through the
+Dreamcast BIOS vector at `0x8C0000E0`. The NAOMI target does not provide the
+Dreamcast BIOS environment that this path expects. The chainloader therefore
+enters Bootstrap 2 directly. Bootstrap 2 independently establishes the
+cache, stack, SR, VBR, and FPSCR state before calling retail `1ST_READ.BIN`.
+
+A successful GitHub build confirms compilation and packaging, not execution.
+The direct Bootstrap 2 handoff is the next concrete boot attempt; a red screen
+would still mean that the retail executable has not been verified.
 
 The resident GD-ROM bridge remains in `0x8D000000–0x8D030000` so subsequent
 retail GD-ROM requests can be serviced if startup reaches them. Even a
