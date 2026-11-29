@@ -144,6 +144,19 @@ vf3_gd_chainload:
     VF3_RAW_MARK .Lmark_offset_white, .Lwhite_1555, .Lwhite_565
     VF3_RAW_MARK .Lmark_offset_yellow, .Lyellow_1555, .Lyellow_565
 
+    /*
+     * Hook the retail loader's two literal handoff targets. The first hook
+     * runs after its 0x3F00-byte relocation copy; the second runs after its
+     * CPU/VBR/FPSCR setup, immediately before the relocated startup routine.
+     * Both trampolines restore the original literals and register state.
+     */
+    mov.l .Lretail_stage1_literal_addr,r0
+    mov.l .Lretail_stage1_hook_addr,r1
+    mov.l r1,@r0
+    mov.l .Lretail_stage2_literal_addr,r0
+    mov.l .Lretail_stage2_hook_offset,r1
+    mov.l r1,@r0
+
     /* The reference bootstraps retain IP.BIN at 0x8C008000 and use its VBR
        area, but do not execute its Dreamcast Bootstrap 2. */
     mov.l .Lip_base,r4
@@ -282,6 +295,91 @@ vf3_gd_chainload:
 .Licache_array:      .long 0xf0000000
 .Licache_entry_mask: .long 0x00001fe0
 .Licache_valid_mask: .long 0xfffffc00
+
 .Linterrupt_mask:    .long 0x100000f0
+
+    /* First-stage hook: entered by the retail 0x8C010000 copy stub. */
+.Lretail_stage1_hook:
+    mov.l r0,@-r15
+    mov.l r1,@-r15
+    mov.l r2,@-r15
+    mov.l r3,@-r15
+    mov.l r4,@-r15
+    mov.l r5,@-r15
+    mov.l r6,@-r15
+    stc sr,r0
+    mov.l r0,@-r15
+    VF3_RAW_MARK .Lstage_offset_retail_stage1, .Lyellow_1555, .Lyellow_565
+    mov.l @r15+,r0
+    ldc r0,sr
+    mov.l @r15+,r6
+    mov.l @r15+,r5
+    mov.l @r15+,r4
+    mov.l @r15+,r3
+    mov.l @r15+,r2
+    mov.l @r15+,r1
+    mov.l @r15+,r0
+    /* Restore the original first-stage destination literal. */
+    mov.l r1,@-r15
+    mov.l r2,@-r15
+    mov.l .Lretail_stage1_literal_addr,r1
+    mov.l .Lretail_stage1_original_literal_value,r2
+    mov.l r2,@r1
+    mov.l @r15+,r2
+    mov.l @r15+,r1
+    jmp @r0
+    nop
+
+    /* Second-stage hook: reached after the retail stub's CPU setup. */
+.Lretail_stage2_hook:
+    mov.l r0,@-r15
+    mov.l r1,@-r15
+    mov.l r2,@-r15
+    mov.l r3,@-r15
+    mov.l r4,@-r15
+    mov.l r5,@-r15
+    mov.l r6,@-r15
+    stc sr,r0
+    mov.l r0,@-r15
+    VF3_RAW_MARK .Lstage_offset_retail_stage2, .Lorange_1555, .Lorange_565
+    mov.l @r15+,r0
+    ldc r0,sr
+    mov.l @r15+,r6
+    mov.l @r15+,r5
+    mov.l @r15+,r4
+    mov.l @r15+,r3
+    mov.l @r15+,r2
+    mov.l @r15+,r1
+    mov.l @r15+,r0
+    /* Restore both copies of the patched 0x48 relative-entry literal. */
+    mov.l .Lretail_stage2_original_offset,r1
+    mov.l .Lretail_stage2_source_literal_addr,r2
+    mov.l r1,@r2
+    mov.l .Lretail_stage2_dest_literal_addr,r2
+    mov.l r1,@r2
+    /* Recreate the register state produced by the original retail jump. */
+    mov.l .Lretail_stage2_mova_pc,r0
+    mov.l .Lretail_stage2_entry,r1
+    mov.l .Lretail_stage2_original_offset,r2
+    mov.l .Lretail_stage2_a0000000,r3
+    jmp @r1
+    nop
+
+.Lstage_offset_retail_stage1: .long 1088
+.Lstage_offset_retail_stage2: .long 1152
+.Lorange_1555: .long 0x7e00
+.Lorange_565:  .long 0xfc00
+.Lretail_stage1_literal_addr: .long 0xac010024
+.Lretail_stage1_original_literal_value: .long 0xac004000
+.Lretail_stage1_hook_addr: .long .Lretail_stage1_hook
+.Lretail_stage2_literal_addr: .long 0xac0101f0
+.Lretail_stage2_source_literal_addr: .long 0xac0101f0
+.Lretail_stage2_dest_literal_addr: .long 0xac0040f0
+.Lretail_stage2_original_offset: .long 0x48
+.Lretail_stage2_entry: .long 0xac004070
+.Lretail_stage2_mova_pc: .long 0xac004028
+.Lretail_stage2_a0000000: .long 0xa0000000
+.Lretail_stage2_hook_offset:
+    .long (.Lretail_stage2_hook + 0x20000000 - 0xac004028)
 
     .size vf3_gd_chainload,.-vf3_gd_chainload
