@@ -72,7 +72,8 @@ vf3_gd_chainload:
     dt r5
     bf .Lmark_loop
 
-    VF3_STAGE 2, .Ldiag_stage
+    /* Use only assembly checkpoints after this point. The C screen renderer
+       is deliberately excluded from the destructive handoff path. */
     mov.l .Lstack,r15
 
     /* Copy the exact retail executable through uncached P2 aliases. */
@@ -85,6 +86,7 @@ vf3_gd_chainload:
     add #4,r1
     dt r2
     bf .Lcopy
+    VF3_RAW_MARK .Lmark_offset_white, .Lwhite_1555, .Lwhite_565
     /* Copy the position-independent bootstrap checkpoints into unused IP.BIN
        padding. The first marks Bootstrap 2 entry; the second wraps its
        1ST_READ call so we can distinguish bootstrap failure from retail entry. */
@@ -100,6 +102,7 @@ vf3_gd_chainload:
     mov.l .Lretail_marker_pointer,r1
     mov.l .Lretail_marker_entry,r0
     mov.l r0,@r1
+    VF3_RAW_MARK .Lmark_offset_yellow, .Lyellow_1555, .Lyellow_565
     /*
      * Do not call KOS or write diagnostics after the retail executable has
      * overwritten the low application area. Flush/invalidate the boot-area
@@ -130,6 +133,7 @@ vf3_gd_chainload:
     and r3,r7
     bt/s .Linvalidate_ip_cache
     mov.l r7,@r6
+    VF3_RAW_MARK .Lmark_offset_cyan, .Lcyan_1555, .Lcyan_565
 
     /* Also invalidate the preloaded retail executable in case Bootstrap 2 uses it. */
     mov.l .Lentry,r4
@@ -149,6 +153,7 @@ vf3_gd_chainload:
     and r3,r7
     bt/s .Linvalidate_exec_cache
     mov.l r7,@r6
+    VF3_RAW_MARK .Lmark_offset_magenta, .Lmagenta_1555, .Lmagenta_565
 
     /* Cache-array writes need the documented instruction-fetch delay. */
     nop
@@ -165,10 +170,8 @@ vf3_gd_chainload:
     or r1,r0
     ldc r0,sr
 
-    /* White checkpoint in the chainloader immediately before the shim jump.
-       If this appears but the shim's green overwrite does not, the branch or
-       instruction fetch at the copied P2 entry is the failing boundary. */
-    VF3_RAW_MARK .Lmark_offset_white, .Lwhite_1555, .Lwhite_565
+    /* Blue checkpoint immediately before entering the copied shim. */
+    VF3_RAW_MARK .Lmark_offset_blue, .Lblue_1555, .Lblue_565
 
     /* Enter the copied shim through the uncached P2 alias. */
     mov.l .Lip_entry,r0
@@ -180,10 +183,19 @@ vf3_gd_chainload:
 .Lmark_offset_yellow: .long 128
 .Lmark_offset_white:  .long 256
 .Lmark_offset_green:  .long 384
+.Lmark_offset_cyan:   .long 512
+.Lmark_offset_magenta:.long 640
+.Lmark_offset_blue:   .long 768
 .Lyellow_1555: .long 0x00007fe0
 .Lyellow_565:  .long 0x0000ffe0
 .Lwhite_1555:  .long 0x00007fff
 .Lwhite_565:   .long 0x0000ffff
+.Lcyan_1555:   .long 0x000003ff
+.Lcyan_565:    .long 0x000007ff
+.Lmagenta_1555:.long 0x00007c1f
+.Lmagenta_565: .long 0x0000f81f
+.Lblue_1555:   .long 0x0000001f
+.Lblue_565:    .long 0x0000001f
 .Lgreen_1555:  .long 0x000003e0
 .Lgreen_565:   .long 0x000007e0
 .Ldiag_stage:        .long _vf3_diag_begin
@@ -266,7 +278,7 @@ vf3_bootstrap_shim_start:
 .Lboot1_vram:     .long 0xa5000000
 .Lboot1_white1555:.long 0x000003e0
 .Lboot1_white565: .long 0x000007e0
-.Lboot1_offset:   .long 256
+.Lboot1_offset:   .long 896
 .Lboot1_target:   .long 0x8c00e000
 
     .align 4
