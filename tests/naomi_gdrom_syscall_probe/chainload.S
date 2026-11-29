@@ -85,41 +85,52 @@ vf3_gd_chainload:
     add #4,r1
     dt r2
     bf .Lcopy
-    VF3_STAGE 5
-
     /*
-     * v224 isolation: deliberately SKIP the CCR write. The standalone
-     * exception-vector probe proved the handler itself works. This tests
-     * whether the retail-bootstrap-style CCR update is what prevents
-     * exception dispatch in the final handoff context.
+     * v233: no calls, diagnostics, or framebuffer writes after the retail
+     * image overwrites the low KOS application. Invalidate stale operand
+     * and instruction cache lines for the copied executable, then transfer
+     * control directly to the retail 1ST_READ entry (not a subroutine call).
      */
-    nop
-    nop
-    VF3_STAGE 6
-    VF3_STAGE 7
+    mov.l .Lentry,r4
+    mov.l .Lexec_bytes,r5
+    add r4,r5
+    mov.l .Lalign_mask,r0
+    and r0,r4
+    mov.l .Licache_array,r1
+    mov.l .Licache_entry_mask,r2
+    mov.l .Licache_valid_mask,r3
+.Linvalidate_exec_cache:
+    mov r4,r6
+    ocbi @r6
+    mov r4,r6
+    add #32,r4
+    mov r6,r7
+    and r2,r6
+    cmp/hi r4,r5
+    or r1,r6
+    and r3,r7
+    bt/s .Linvalidate_exec_cache
+    mov.l r7,@r6
 
-    /*
-     * v232 isolation: remain inside this resident assembly section.
-     * Use a PC-relative local branch instead of an indirect jump to a
-     * separately linked handler/P2 address. The three raw framebuffer marks
-     * prove whether execution continues after the retail-image copy.
-     */
-    VF3_RAW_MARK .Lmark_offset_yellow, .Lyellow_1555, .Lyellow_565
-    bra .Ldirect_render_p2
+    /* Cache-array writes need the documented instruction-fetch delay. */
     nop
-.Ldirect_render_p2:
-    VF3_RAW_MARK .Lmark_offset_white, .Lwhite_1555, .Lwhite_565
-    VF3_RAW_MARK .Lmark_offset_green, .Lgreen_1555, .Lgreen_565
-.Ldirect_render_halt:
-    bra .Ldirect_render_halt
     nop
+    nop
+    nop
+    nop
+    nop
+    nop
+
+    /* Keep interrupts masked; the retail bootstrap establishes its own VBR. */
+    stc sr,r0
+    mov.l .Linterrupt_mask,r1
+    or r1,r0
+    ldc r0,sr
 
     mov.l .Lentry,r0
-    jsr @r0
-    mov r0,r4
-.Lreturned:
-    bra .Lreturned
+    jmp @r0
     nop
+
 
     .align 4
 .Lmark_offset_yellow: .long 128
@@ -148,5 +159,11 @@ vf3_gd_chainload:
 .Lfpscr:             .long 0x00040001
 .Lsr:                .long 0x400000f0
 .Lentry:             .long 0x8c010000
+.Lexec_bytes:        .long 1179648
+.Lalign_mask:        .long 0xffffffe0
+.Licache_array:      .long 0xf0000000
+.Licache_entry_mask: .long 0x00001fe0
+.Licache_valid_mask: .long 0xfffffc00
+.Linterrupt_mask:    .long 0x100000f0
 
     .size vf3_gd_chainload,.-vf3_gd_chainload
