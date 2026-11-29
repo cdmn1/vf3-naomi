@@ -374,6 +374,7 @@ vf3_gd_chainload:
     jmp @r1
     nop
 
+    .align 4
 .Lretail_stage1_offset: .long 1088
 .Lretail_stage2_offset: .long 1152
 .Lretail_stage1_yellow_1555: .long 0x7fe0
