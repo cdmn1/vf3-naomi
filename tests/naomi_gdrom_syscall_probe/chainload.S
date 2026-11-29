@@ -72,9 +72,17 @@ vf3_gd_chainload:
     dt r5
     bf .Lmark_loop
 
+    /* The retail image replaces the running KOS application at 0x8C010000.
+       Mask interrupts before the first destructive write so no timer/IRQ
+       handler can return into code that the copy has already overwritten. */
+    mov.l .Lstack,r15
+    stc sr,r0
+    mov.l .Linterrupt_mask,r1
+    or r1,r0
+    ldc r0,sr
+
     /* Use only assembly checkpoints after this point. The C screen renderer
        is deliberately excluded from the destructive handoff path. */
-    mov.l .Lstack,r15
 
     /* Copy the exact retail executable through uncached P2 aliases. */
     mov.l .Lsource_p2,r0
@@ -163,12 +171,6 @@ vf3_gd_chainload:
     nop
     nop
     nop
-
-    /* Keep interrupts masked while the Dreamcast IP.BIN bootstrap starts. */
-    stc sr,r0
-    mov.l .Linterrupt_mask,r1
-    or r1,r0
-    ldc r0,sr
 
     /* Blue checkpoint immediately before entering the copied shim. */
     VF3_RAW_MARK .Lmark_offset_blue, .Lblue_1555, .Lblue_565
