@@ -347,6 +347,15 @@ RT uint32_t vf3_diag_set_exception_stack(uint32_t stack_top) {
     return 1u;
 }
 
+static RT void vf3_diag_invalidate_vector_cache(uint32_t address) {
+    uintptr_t line = (uintptr_t)address;
+    uintptr_t index = 0xf0000000u | (address & 0x00001fe0u);
+    uint32_t tag = address & 0xfffffc00u;
+    __asm__ volatile("ocbi @%0" : : "r"(line) : "memory");
+    *(volatile uint32_t *)index = tag;
+    __asm__ volatile("nop\nnop\nnop\nnop\nnop\nnop\nnop" ::: "memory");
+}
+
 RT uint32_t vf3_diag_prepare(uint32_t width,uint32_t height,uint32_t pixel_mode) {
     volatile uint16_t *general=(volatile uint16_t *)(uintptr_t)VEC_GENERAL;
     volatile uint16_t *tlb=(volatile uint16_t *)(uintptr_t)VEC_TLB;
@@ -366,8 +375,23 @@ RT uint32_t vf3_diag_prepare(uint32_t width,uint32_t height,uint32_t pixel_mode)
        *general_target!=(uint32_t)(uintptr_t)vf3_exception_entry ||
        tlb[0]!=0xd001u || tlb[1]!=0x402bu ||
        *tlb_target!=(uint32_t)(uintptr_t)vf3_exception_entry) return 0u;
+    vf3_diag_invalidate_vector_cache(0x8c00f500u);
+    vf3_diag_invalidate_vector_cache(0x8c00f800u);
     return 1u;
 }
+
+/* Read the active PVR mode and install the on-screen exception marker. */
+RT uint32_t vf3_diag_install_exception_monitor(void) {
+    uint32_t cfg=*(volatile uint32_t *)(uintptr_t)FBCFG;
+    uint32_t size=*(volatile uint32_t *)(uintptr_t)FBSIZE;
+    uint32_t il=*(volatile uint32_t *)(uintptr_t)ILCFG;
+    uint32_t mode=(cfg>>2)&3u;
+    uint32_t width=((size&0x3ffu)+1u)*2u;
+    uint32_t height=((size>>10)&0x3ffu)+1u;
+    if(il&0x10u) height*=2u;
+    return vf3_diag_prepare(width,height,mode);
+}
+
 RT void vf3_diag_begin(uint32_t stage) {
     const char *label = t_stage1;
     if(stage==0u) { active=1u; show_handoff(); return; }

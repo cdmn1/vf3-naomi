@@ -156,6 +156,12 @@ vf3_gd_chainload:
     mov.l .Lretail_stage2_literal_addr_patch,r0
     mov.l .Lretail_stage2_hook_offset_patch,r1
     mov.l r1,@r0
+    mov.l .Lretail_stage2_call2_literal_addr_patch,r0
+    mov.l .Lretail_stage2_call2_hook_offset_patch,r1
+    mov.l r1,@r0
+    mov.l .Lretail_stage2_call3_literal_addr_patch,r0
+    mov.l .Lretail_stage2_call3_hook_offset_patch,r1
+    mov.l r1,@r0
 
     .align 4
 .Lretail_stage1_literal_addr_patch: .long 0xac010024
@@ -163,6 +169,12 @@ vf3_gd_chainload:
 .Lretail_stage2_literal_addr_patch: .long 0xac0101f0
 .Lretail_stage2_hook_offset_patch:
     .long (.Lretail_stage2_hook + 0x20000000 - 0xac004028)
+.Lretail_stage2_call2_literal_addr_patch: .long 0xac010204
+.Lretail_stage2_call2_hook_offset_patch:
+    .long (.Lretail_stage2_call2_hook + 0x20000000 - 0xac004088)
+.Lretail_stage2_call3_literal_addr_patch: .long 0xac010208
+.Lretail_stage2_call3_hook_offset_patch:
+    .long (.Lretail_stage2_call3_hook + 0x20000000 - 0xac004094)
 
     /* Preserve the Naomi-provided VBR/vector area at 0x8C00F400. A generic
        Dreamcast IP template is zero-filled at the SH-4 exception/IRQ vector
@@ -256,6 +268,7 @@ vf3_gd_chainload:
 .Lgreen_1555:  .long 0x000003e0
 .Lgreen_565:   .long 0x000007e0
 .Ldiag_stage:        .long _vf3_diag_begin
+.Ldiag_install_addr: .long vf3_diag_install_exception_monitor
 .Lchainload_p2_addr: .long 0xad000000 + (.Lchainload_p2 - 0x8d000000)
 .Lfbreg_addr:        .long 0xa05f8050
 .Lfb_cfg_addr:       .long 0xa05f8044
@@ -325,8 +338,17 @@ vf3_gd_chainload:
     stc sr,r0
     mov.l r0,@-r15
     VF3_RAW_MARK .Lretail_stage2_offset, .Lretail_stage2_orange_1555, .Lretail_stage2_orange_565, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
-    mov.l @r15+,r0
+    /* Install a temporary exception marker after the retail stub has set VBR. */
+    sts.l pr,@-r15
+    mov.l r7,@-r15
+    mov.l .Ldiag_install_addr,r0
+    jsr @r0
+    nop
+    mov.l @r15+,r7
+    lds.l @r15+,pr
+    mov.l @r15,r0
     ldc r0,sr
+    mov.l @r15+,r0
     mov.l @r15+,r6
     mov.l @r15+,r5
     mov.l @r15+,r4
@@ -347,6 +369,95 @@ vf3_gd_chainload:
     mov.l .Lretail_stage2_a0000000,r3
     jmp @r1
     nop
+
+    /*
+     * The retail second-stage initializer installs its own exception vectors
+     * in two routines. Wrap both calls so the monitor is reinstalled after
+     * each routine has finished modifying VBR+0x100 / VBR+0x400.
+     */
+.Lretail_stage2_call2_hook:
+    sts.l pr,@-r15
+    mov.l .Lretail_stage2_call2_original,r0
+    jsr @r0
+    nop
+    mov.l r0,@-r15
+    mov.l r1,@-r15
+    mov.l r2,@-r15
+    mov.l r3,@-r15
+    mov.l r4,@-r15
+    mov.l r5,@-r15
+    mov.l r6,@-r15
+    mov.l r7,@-r15
+    stc sr,r0
+    mov.l r0,@-r15
+    mov.l .Ldiag_install_addr,r0
+    jsr @r0
+    nop
+    mov.l @r15+,r0
+    ldc r0,sr
+    mov.l @r15+,r7
+    mov.l @r15+,r6
+    mov.l @r15+,r5
+    mov.l @r15+,r4
+    mov.l @r15+,r3
+    mov.l @r15+,r2
+    mov.l @r15+,r1
+    mov.l @r15+,r0
+    mov.l .Lretail_stage2_call2_source_literal_addr,r1
+    mov.l .Lretail_stage2_call2_original_offset,r2
+    mov.l r2,@r1
+    mov.l .Lretail_stage2_call2_dest_literal_addr,r1
+    mov.l r2,@r1
+    lds.l @r15+,pr
+    rts
+    nop
+
+.Lretail_stage2_call3_hook:
+    sts.l pr,@-r15
+    mov.l .Lretail_stage2_call3_original,r0
+    jsr @r0
+    nop
+    mov.l r0,@-r15
+    mov.l r1,@-r15
+    mov.l r2,@-r15
+    mov.l r3,@-r15
+    mov.l r4,@-r15
+    mov.l r5,@-r15
+    mov.l r6,@-r15
+    mov.l r7,@-r15
+    stc sr,r0
+    mov.l r0,@-r15
+    mov.l .Ldiag_install_addr,r0
+    jsr @r0
+    nop
+    mov.l @r15+,r0
+    ldc r0,sr
+    mov.l @r15+,r7
+    mov.l @r15+,r6
+    mov.l @r15+,r5
+    mov.l @r15+,r4
+    mov.l @r15+,r3
+    mov.l @r15+,r2
+    mov.l @r15+,r1
+    mov.l @r15+,r0
+    mov.l .Lretail_stage2_call3_source_literal_addr,r1
+    mov.l .Lretail_stage2_call3_original_offset,r2
+    mov.l r2,@r1
+    mov.l .Lretail_stage2_call3_dest_literal_addr,r1
+    mov.l r2,@r1
+    lds.l @r15+,pr
+    rts
+    nop
+
+    .align 4
+.Lretail_stage2_call2_original: .long 0xac004998
+.Lretail_stage2_call2_source_literal_addr: .long 0xac010204
+.Lretail_stage2_call2_dest_literal_addr: .long 0xac004104
+.Lretail_stage2_call2_original_offset: .long 0x00000910
+.Lretail_stage2_call3_original: .long 0xac004b18
+.Lretail_stage2_call3_source_literal_addr: .long 0xac010208
+.Lretail_stage2_call3_dest_literal_addr: .long 0xac004108
+.Lretail_stage2_call3_original_offset: .long 0x00000a84
 
     .align 4
 .Lretail_stage1_offset: .long 1088
