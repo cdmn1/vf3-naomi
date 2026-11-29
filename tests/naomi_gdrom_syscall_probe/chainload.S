@@ -29,31 +29,6 @@
     dt r5
     bf 3b
     .endm
-    /* Preserve r0-r6 in fixed IP.BIN RAM scratch; do not rely on stack.
-       The literal is local to each expansion to stay inside SH-4 PC range. */
-    .macro VF3_SAFE_MARK offset, color1555, color565
-    mov.l 9f,r10
-    mov.l r0,@(0,r10)
-    mov.l r1,@(4,r10)
-    mov.l r2,@(8,r10)
-    mov.l r3,@(12,r10)
-    mov.l r4,@(16,r10)
-    mov.l r5,@(20,r10)
-    mov.l r6,@(24,r10)
-    VF3_RAW_MARK \offset, \color1555, \color565
-    mov.l @(0,r10),r0
-    mov.l @(4,r10),r1
-    mov.l @(8,r10),r2
-    mov.l @(12,r10),r3
-    mov.l @(16,r10),r4
-    mov.l @(20,r10),r5
-    mov.l @(24,r10),r6
-    bra 8f
-    nop
-    .align 2
-9:  .long 0xac00f000
-8:
-    .endm
     .macro VF3_STAGE value, diagptr=.Ldiag_stage
     mov.l \diagptr,r0
     mov #\value,r4
@@ -101,83 +76,48 @@ vf3_gd_chainload:
        Mask interrupts before the first destructive write so no timer/IRQ
        handler can return into code that the copy has already overwritten. */
     mov.l .Lstack,r15
-    VF3_SAFE_MARK .Lstage_offset_stack, .Lwhite_1555, .Lwhite_565
+    VF3_RAW_MARK .Lstage_offset_stack, .Lwhite_1555, .Lwhite_565
 
     stc sr,r0
     mov.l .Linterrupt_mask,r1
     or r1,r0
     ldc r0,sr
-    VF3_SAFE_MARK .Lstage_offset_sr, .Lyellow_1555, .Lyellow_565
+    VF3_RAW_MARK .Lstage_offset_sr, .Lyellow_1555, .Lyellow_565
 
     /* Probe the first source read, destination write and read-back alone. */
     mov.l .Lsource_p2,r0
     mov.l @r0,r3
     mov r3,r11
-    VF3_SAFE_MARK .Lstage_offset_source, .Lgreen_1555, .Lgreen_565
+    VF3_RAW_MARK .Lstage_offset_source, .Lgreen_1555, .Lgreen_565
 
     mov.l .Ldest_p2,r1
     mov r11,r3
     mov.l r3,@r1
-    VF3_SAFE_MARK .Lstage_offset_write, .Lcyan_1555, .Lcyan_565
+    VF3_RAW_MARK .Lstage_offset_write, .Lcyan_1555, .Lcyan_565
 
+    mov.l .Ldest_p2,r1
     mov.l @r1,r4
     cmp/eq r11,r4
     bt .Lcopy_probe_ok
     nop
-    VF3_SAFE_MARK .Lstage_offset_fail, .Lred_1555, .Lred_565
+    VF3_RAW_MARK .Lstage_offset_fail, .Lred_1555, .Lred_565
 .Lcopy_probe_halt:
     bra .Lcopy_probe_halt
     nop
 .Lcopy_probe_ok:
-    VF3_SAFE_MARK .Lstage_offset_readback, .Lmagenta_1555, .Lmagenta_565
+    VF3_RAW_MARK .Lstage_offset_readback, .Lmagenta_1555, .Lmagenta_565
 
-    /* Use only assembly checkpoints after this point. The C screen renderer
-       is deliberately excluded from the destructive handoff path. */
-
-    /* Copy the exact retail executable through uncached P2 aliases. */
+    /* The one-word probe passed; now copy the full retail executable. */
     mov.l .Lsource_p2,r0
     mov.l .Ldest_p2,r1
     mov.l .Lword_count,r2
-    /* Four quarter-way checkpoints prove whether the uncached source-to-
-       destination copy is progressing. r8 holds the next remaining-word
-       threshold; r9 is the fixed quarter size. */
-    mov.l .Lcopy_progress_first,r8
-    mov.l .Lcopy_progress_quarter,r9
 .Lcopy:
     mov.l @r0+,r3
     mov.l r3,@r1
     add #4,r1
     dt r2
-    cmp/eq r8,r2
-    bf .Lcopy_no_checkpoint
-    /* Checkpoint color is selected from the current remaining-word count. */
-    mov.l .Lcopy_progress_first,r7
-    cmp/eq r7,r8
-    bf .Lcopy_progress_2
-    VF3_SAFE_MARK .Lcopy_progress_offset1, .Lwhite_1555, .Lwhite_565
-    bra .Lcopy_checkpoint_done
-    nop
-.Lcopy_progress_2:
-    mov.l .Lcopy_progress_second,r7
-    cmp/eq r7,r8
-    bf .Lcopy_progress_3
-    VF3_SAFE_MARK .Lcopy_progress_offset2, .Lyellow_1555, .Lyellow_565
-    bra .Lcopy_checkpoint_done
-    nop
-.Lcopy_progress_3:
-    mov.l .Lcopy_progress_third,r7
-    cmp/eq r7,r8
-    bf .Lcopy_progress_4
-    VF3_SAFE_MARK .Lcopy_progress_offset3, .Lcyan_1555, .Lcyan_565
-    bra .Lcopy_checkpoint_done
-    nop
-.Lcopy_progress_4:
-    VF3_SAFE_MARK .Lcopy_progress_offset4, .Lmagenta_1555, .Lmagenta_565
-.Lcopy_checkpoint_done:
-    sub r9,r8
-.Lcopy_no_checkpoint:
-    tst r2,r2
     bf .Lcopy
+    VF3_RAW_MARK .Lmark_offset_white, .Lwhite_1555, .Lwhite_565
     /* Copy the position-independent bootstrap checkpoints into unused IP.BIN
        padding. The first marks Bootstrap 2 entry; the second wraps its
        1ST_READ call so we can distinguish bootstrap failure from retail entry. */
@@ -277,20 +217,18 @@ vf3_gd_chainload:
 .Lstage_offset_write: .long 448
 .Lstage_offset_readback: .long 512
 .Lstage_offset_fail: .long 832
-.Lcopy_progress_offset1: .long 576
-.Lcopy_progress_offset2: .long 640
-.Lcopy_progress_offset3: .long 704
-.Lcopy_progress_offset4: .long 768
-.Lcopy_progress_first:   .long 221184
-.Lcopy_progress_second:  .long 147456
-.Lcopy_progress_third:   .long 73728
-.Lcopy_progress_quarter: .long 73728
-.Lmark_offset_yellow: .long 128
-.Lmark_offset_white:  .long 256
-.Lmark_offset_green:  .long 384
-.Lmark_offset_cyan:   .long 512
-.Lmark_offset_magenta:.long 640
-.Lmark_offset_blue:   .long 768
+.Lstage_offset_stack: .long 256
+.Lstage_offset_sr: .long 320
+.Lstage_offset_source: .long 384
+.Lstage_offset_write: .long 448
+.Lstage_offset_readback: .long 512
+.Lstage_offset_fail: .long 1024
+.Lmark_offset_yellow: .long 576
+.Lmark_offset_white:  .long 640
+.Lmark_offset_green:  .long 704
+.Lmark_offset_cyan:   .long 768
+.Lmark_offset_magenta:.long 832
+.Lmark_offset_blue:   .long 960
 .Lyellow_1555: .long 0x00007fe0
 .Lyellow_565:  .long 0x0000ffe0
 .Lwhite_1555:  .long 0x00007fff
