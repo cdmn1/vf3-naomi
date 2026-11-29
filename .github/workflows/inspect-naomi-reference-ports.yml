@@ -129,9 +129,13 @@ jobs:
               data = path.read_bytes()
               src, dst, descriptor_length = struct.unpack_from("<III", data, 0x360)
               declared_entry = struct.unpack_from("<I", data, 0x420)[0]
-              if declared_entry != dst + 0x8000 or descriptor_length < 0x8000 + length + 4:
-                  raise SystemExit(f"Unexpected descriptor layout in {name}")
-              file_offset = src + (declared_entry - dst) + 4
+              if declared_entry != dst + 0x8000:
+                  raise SystemExit(f"Unexpected entry offset in {name}")
+              # The entry stub copies this many bytes starting exactly at
+              # the declared entry address. This copy can extend beyond the
+              # boot descriptor's declared length, so validate against the
+              # complete ROM image rather than the descriptor length.
+              file_offset = src + (declared_entry - dst)
               payload = data[file_offset:file_offset + length]
               if len(payload) != length:
                   raise SystemExit(f"Truncated bootstrap payload in {name}")
