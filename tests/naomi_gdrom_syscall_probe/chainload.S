@@ -21,14 +21,14 @@ _vf3_bios_font_vector:
 .Lfont_rom_address: .long 0xa0100020
     .size vf3_bios_font_vector,.-vf3_bios_font_vector
 
-    .macro VF3_RAW_MARK offset, color1555, color565
-    mov.l .Lfbreg_addr,r0
+    .macro VF3_RAW_MARK offset, color1555, color565, fbreg=.Lfbreg_addr, fbmask=.Lfb_mask, vram=.Lvram_base, fbcfg=.Lfb_cfg_addr
+    mov.l \\fbreg,r0
     mov.l @r0,r1
-    mov.l .Lfb_mask,r2
+    mov.l \\fbmask,r2
     and r2,r1
-    mov.l .Lvram_base,r2
+    mov.l \\vram,r2
     or r2,r1
-    mov.l .Lfb_cfg_addr,r0
+    mov.l \\fbcfg,r0
     mov.l @r0,r3
     shlr2 r3
     mov r3,r0
@@ -309,7 +309,7 @@ vf3_gd_chainload:
     mov.l r6,@-r15
     stc sr,r0
     mov.l r0,@-r15
-    VF3_RAW_MARK .Lstage_offset_retail_stage1, .Lyellow_1555, .Lyellow_565
+    VF3_RAW_MARK .Lretail_stage1_offset, .Lretail_stage1_yellow_1555, .Lretail_stage1_yellow_565, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
     mov.l @r15+,r0
     ldc r0,sr
     mov.l @r15+,r6
@@ -341,7 +341,7 @@ vf3_gd_chainload:
     mov.l r6,@-r15
     stc sr,r0
     mov.l r0,@-r15
-    VF3_RAW_MARK .Lstage_offset_retail_stage2, .Lorange_1555, .Lorange_565
+    VF3_RAW_MARK .Lretail_stage2_offset, .Lretail_stage2_orange_1555, .Lretail_stage2_orange_565, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
     mov.l @r15+,r0
     ldc r0,sr
     mov.l @r15+,r6
@@ -365,10 +365,16 @@ vf3_gd_chainload:
     jmp @r1
     nop
 
-.Lstage_offset_retail_stage1: .long 1088
-.Lstage_offset_retail_stage2: .long 1152
-.Lorange_1555: .long 0x7e00
-.Lorange_565:  .long 0xfc00
+.Lretail_stage1_offset: .long 1088
+.Lretail_stage2_offset: .long 1152
+.Lretail_stage1_yellow_1555: .long 0x7fe0
+.Lretail_stage1_yellow_565:  .long 0xffe0
+.Lretail_stage2_orange_1555: .long 0x7e00
+.Lretail_stage2_orange_565:  .long 0xfc00
+.Lretail_fbreg_addr: .long 0xa05f8050
+.Lretail_fb_mask: .long 0x007fffff
+.Lretail_vram_base: .long 0xa5000000
+.Lretail_fb_cfg_addr: .long 0xa05f8044
 .Lretail_stage1_literal_addr: .long 0xac010024
 .Lretail_stage1_original_literal_value: .long 0xac004000
 .Lretail_stage1_hook_addr: .long .Lretail_stage1_hook
