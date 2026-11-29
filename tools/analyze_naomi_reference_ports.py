@@ -137,7 +137,51 @@ def inspect(path: pathlib.Path, label: str, outdir: pathlib.Path) -> tuple[str, 
     for i in range(0, min(0x200, size), 16):
         chunk = data[i:i + 16]
         report.append(f"{i:08X}: " + " ".join(f"{b:02X}" for b in chunk).ljust(47) + "  " + "".join(chr(b) if 32 <= b <= 126 else "." for b in chunk))
-    report.extend(["```", "", "## Embedded signatures", ""])
+    report.extend(["```", "", "## NAOMI boot-header decode", ""])
+    if size < 0x500:
+        report.append(f"Image is too short for a 0x500-byte NAOMI header: {size} bytes.")
+    else:
+        report.append("Raw header words from 0x300 through 0x43F (32-bit little-endian):")
+        report.append("")
+        report.append("```")
+        for off in range(0x300, 0x440, 4):
+            value = struct.unpack_from("<I", data, off)[0]
+            report.append(f"{off:08X}: {value:08X}")
+        report.append("```")
+        report.append("")
+        # Publicly documented NAOMI ROM conversion notes identify the three
+        # little-endian words at 0x360 as executable source offset, load
+        # destination, and byte length; 0x420 is the executable entry point.
+        src, dst, length = struct.unpack_from("<III", data, 0x360)
+        entry = struct.unpack_from("<I", data, 0x420)[0]
+        report.extend([
+            "### Main executable descriptor (0x360)",
+            "",
+            f"- Source file offset: 0x{src:08X} ({src:,})",
+            f"- Destination RAM address: 0x{dst:08X}",
+            f"- Length: 0x{length:08X} ({length:,} bytes)",
+            f"- Entry point (0x420): 0x{entry:08X}",
+        ])
+        if length == 0:
+            report.append("- Validation: zero length; descriptor is not a usable executable range.")
+        elif src + length > size:
+            report.append(f"- Validation: INVALID file range; end 0x{src + length:X} exceeds image size 0x{size:X}.")
+        else:
+            report.append(f"- File range: 0x{src:08X}..0x{src + length - 1:08X} (within image)")
+            report.append(f"- Destination range: 0x{dst:08X}..0x{dst + length - 1:08X}")
+            report.append(f"- Entry point inside destination range: {'yes' if dst <= entry < dst + length else 'NO'}")
+            exe = data[src:src + length]
+            report.append(f"- Extracted executable SHA-256: {hashlib.sha256(exe).hexdigest()}")
+            report.append(f"- Extracted executable entropy: {entropy(exe):.3f} bits/byte")
+            report.append("- First 128 executable bytes:")
+            report.append("")
+            report.append("```")
+            for i in range(0, min(128, len(exe)), 16):
+                chunk = exe[i:i + 16]
+                report.append(f"{src + i:08X}: " + " ".join(f"{b:02X}" for b in chunk).ljust(47) + "  " + "".join(chr(b) if 32 <= b <= 126 else "." for b in chunk))
+            report.append("```")
+        report.append("")
+    report.extend(["## Embedded signatures", ""])
     for name, sig in SIGNATURES.items():
         hits = signature_hits(data, sig)
         if hits:
