@@ -114,6 +114,44 @@ jobs:
             reference-analysis/n1-hb-daytonausa2001.entry.disasm.txt \
             > reference-analysis/entry-disassembly.diff.txt || test "$?" -eq 1
 
+      - name: Extract and disassemble copied Naomi bootstrap programs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/naomi-reference" reference-analysis <<'PY'
+          import pathlib, struct, sys
+          src_dir, out_dir = map(pathlib.Path, sys.argv[1:])
+          cases = [
+              ("n1-ikaruga-dc", src_dir / "n1-ikaruga-dc.bin", 0x34F4, 0x185C),
+              ("n1-hb-daytonausa2001", src_dir / "n1-hb-daytonausa2001.bin", 0x43B8, 0x1F34),
+          ]
+          for name, path, length, entry_offset in cases:
+              data = path.read_bytes()
+              src, dst, descriptor_length = struct.unpack_from("<III", data, 0x360)
+              declared_entry = struct.unpack_from("<I", data, 0x420)[0]
+              if declared_entry != dst + 0x8000 or descriptor_length < 0x8000 + length + 4:
+                  raise SystemExit(f"Unexpected descriptor layout in {name}")
+              file_offset = src + (declared_entry - dst) + 4
+              payload = data[file_offset:file_offset + length]
+              if len(payload) != length:
+                  raise SystemExit(f"Truncated bootstrap payload in {name}")
+              if not (0 <= entry_offset < length):
+                  raise SystemExit(f"Invalid copied-bootstrap entry in {name}")
+              raw = out_dir / f"{name}.copied-bootstrap.bin"
+              raw.write_bytes(payload)
+              print(f"{name}: source=0x{file_offset:08X}, target=0x8C001000, length=0x{length:X}, entry=0x{0x8C001000+entry_offset:08X}")
+          PY
+          sh4-linux-gnu-objdump -D -EL -b binary -m sh4 --adjust-vma=0x8C001000 --insn-width=2 \
+            reference-analysis/n1-ikaruga-dc.copied-bootstrap.bin \
+            > reference-analysis/n1-ikaruga-dc.copied-bootstrap.disasm.txt
+          sh4-linux-gnu-objdump -D -EL -b binary -m sh4 --adjust-vma=0x8C001000 --insn-width=2 \
+            reference-analysis/n1-hb-daytonausa2001.copied-bootstrap.bin \
+            > reference-analysis/n1-hb-daytonausa2001.copied-bootstrap.disasm.txt
+          diff -u \
+            reference-analysis/n1-ikaruga-dc.copied-bootstrap.disasm.txt \
+            reference-analysis/n1-hb-daytonausa2001.copied-bootstrap.disasm.txt \
+            > reference-analysis/copied-bootstrap-disassembly.diff.txt || test "$?" -eq 1
+
       - name: Upload text reports only
         uses: actions/upload-artifact@v4
         with:
