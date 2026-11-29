@@ -41,5 +41,7 @@ void vf3_gd_host_reset(void);
 volatile uint32_t *vf3_gd_host_words(uint32_t address);
 uint32_t vf3_gd_host_call(uint32_t r4, uint32_t r5, uint32_t r6, uint32_t r7);
 void vf3_gd_host_complete_dma(void);
+uint32_t vf3_gd_host_bios_call(uint32_t vector, uint32_t r4, uint32_t r5,
+                               uint32_t r6, uint32_t r7);
 #endif
 #endif
