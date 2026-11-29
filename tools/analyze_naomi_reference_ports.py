@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only structural reconnaissance and NAOMI boot-header decoding for known-working ROM images.
+"""Read-only structural reconnaissance (SH-4 little-endian disassembly workflow) and NAOMI boot-header decoding for known-working ROM images.
 
 The tool emits metadata, boot-header decoding, and string/signature inventories.
 The companion workflow also extracts and disassembles a 0x2000-byte window at the declared SH-4 entry point.
