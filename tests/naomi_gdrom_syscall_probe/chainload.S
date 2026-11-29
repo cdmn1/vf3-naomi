@@ -85,6 +85,21 @@ vf3_gd_chainload:
     add #4,r1
     dt r2
     bf .Lcopy
+    /* Copy the position-independent bootstrap checkpoints into unused IP.BIN
+       padding. The first marks Bootstrap 2 entry; the second wraps its
+       1ST_READ call so we can distinguish bootstrap failure from retail entry. */
+    mov.l .Lshim_source_p2,r0
+    mov.l .Lshim_dest_p2,r1
+    mov.l .Lshim_word_count,r2
+.Lshim_copy:
+    mov.l @r0+,r3
+    mov.l r3,@r1
+    add #4,r1
+    dt r2
+    bf .Lshim_copy
+    mov.l .Lretail_marker_pointer,r1
+    mov.l .Lretail_marker_entry,r0
+    mov.l r0,@r1
     /*
      * Do not call KOS or write diagnostics after the retail executable has
      * overwritten the low application area. Flush/invalidate the boot-area
@@ -185,7 +200,12 @@ vf3_gd_chainload:
 .Lentry:             .long 0x8c010000
 .Lip_base:            .long 0x8c008000
 .Lip_bytes:           .long 0x00008000
-.Lip_entry:           .long 0x8c00e000
+.Lshim_source_p2:     .long 0xad000000 + (vf3_bootstrap_shim_start - 0x8d000000)
+.Lshim_dest_p2:       .long 0xac00e200
+.Lshim_word_count:    .long (vf3_bootstrap_shim_end - vf3_bootstrap_shim_start) / 4
+.Lretail_marker_pointer: .long 0xac00e0ac
+.Lretail_marker_entry: .long 0x8c00e200 + (vf3_bootstrap_retail_marker - vf3_bootstrap_shim_start)
+.Lip_entry:           .long 0x8c00e200
 .Lexec_bytes:        .long 1179648
 .Lalign_mask:        .long 0xffffffe0
 .Licache_array:      .long 0xf0000000
@@ -194,3 +214,93 @@ vf3_gd_chainload:
 .Linterrupt_mask:    .long 0x100000f0
 
     .size vf3_gd_chainload,.-vf3_gd_chainload
+
+    /*
+     * Copied verbatim to 0x8C00E200 before the IP.BIN cache invalidation.
+     * All literal pools are inside this blob, so PC-relative loads remain
+     * valid after copying. These routines intentionally avoid calls and
+     * leave PR/R15 untouched.
+     */
+    .align 4
+    .global vf3_bootstrap_shim_start
+    .global vf3_bootstrap_retail_marker
+    .global vf3_bootstrap_shim_end
+vf3_bootstrap_shim_start:
+    /* White marker: Bootstrap 2 entry shim reached. */
+    mov.l .Lboot1_fbreg,r0
+    mov.l @r0,r1
+    mov.l .Lboot1_mask,r2
+    and r2,r1
+    mov.l .Lboot1_vram,r2
+    or r2,r1
+    mov.l .Lboot1_cfg,r0
+    mov.l @r0,r3
+    shlr2 r3
+    mov r3,r0
+    and #3,r0
+    tst r0,r0
+    bf 1f
+    mov.l .Lboot1_white1555,r4
+    bra 2f
+    nop
+1:  mov.l .Lboot1_white565,r4
+2:  mov.l .Lboot1_offset,r6
+    add r6,r1
+    mov #32,r5
+3:  mov.w r4,@r1
+    add #2,r1
+    dt r5
+    bf 3b
+    mov.l .Lboot1_target,r0
+    jmp @r0
+    nop
+    .align 4
+.Lboot1_fbreg:    .long 0xa05f8050
+.Lboot1_cfg:      .long 0xa05f8044
+.Lboot1_mask:     .long 0x007fffff
+.Lboot1_vram:     .long 0xa5000000
+.Lboot1_white1555:.long 0x00007fff
+.Lboot1_white565: .long 0x0000ffff
+.Lboot1_offset:   .long 256
+.Lboot1_target:   .long 0x8c00e000
+
+    .align 4
+vf3_bootstrap_retail_marker:
+    /* Green marker: Bootstrap 2 reached its retail 1ST_READ call. */
+    mov.l .Lboot2_fbreg,r0
+    mov.l @r0,r1
+    mov.l .Lboot2_mask,r2
+    and r2,r1
+    mov.l .Lboot2_vram,r2
+    or r2,r1
+    mov.l .Lboot2_cfg,r0
+    mov.l @r0,r3
+    shlr2 r3
+    mov r3,r0
+    and #3,r0
+    tst r0,r0
+    bf 4f
+    mov.l .Lboot2_green1555,r4
+    bra 5f
+    nop
+4:  mov.l .Lboot2_green565,r4
+5:  mov.l .Lboot2_offset,r6
+    add r6,r1
+    mov #32,r5
+6:  mov.w r4,@r1
+    add #2,r1
+    dt r5
+    bf 6b
+    mov.l .Lboot2_target,r0
+    jmp @r0
+    nop
+    .align 4
+.Lboot2_fbreg:    .long 0xa05f8050
+.Lboot2_cfg:      .long 0xa05f8044
+.Lboot2_mask:     .long 0x007fffff
+.Lboot2_vram:     .long 0xa5000000
+.Lboot2_green1555:.long 0x000003e0
+.Lboot2_green565: .long 0x000007e0
+.Lboot2_offset:   .long 384
+.Lboot2_target:   .long 0x8c010000
+vf3_bootstrap_shim_end:
