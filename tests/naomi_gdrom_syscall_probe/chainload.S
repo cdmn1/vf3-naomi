@@ -143,6 +143,12 @@ vf3_gd_chainload:
     mov.l r7,@r6
     VF3_RAW_MARK .Lmark_offset_cyan, .Lcyan_1555, .Lcyan_565
 
+    /* VF3_RAW_MARK uses r1-r3 for framebuffer address, mask and mode.
+       Reload the cache-array address and masks before the second loop. */
+    mov.l .Licache_array,r1
+    mov.l .Licache_entry_mask,r2
+    mov.l .Licache_valid_mask,r3
+
     /* Also invalidate the preloaded retail executable in case Bootstrap 2 uses it. */
     mov.l .Lentry,r4
     mov.l .Lexec_bytes,r5
