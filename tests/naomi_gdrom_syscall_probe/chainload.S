@@ -334,6 +334,8 @@ vf3_gd_chainload:
     mov.l r2,@r1
     mov.l @r15+,r2
     mov.l @r15+,r1
+    /* r0 must be the original retail destination, not this hook address. */
+    mov.l .Lretail_stage1_original_literal_value,r0
     jmp @r0
     nop
 
@@ -367,7 +369,7 @@ vf3_gd_chainload:
     /* Recreate the register state produced by the original retail jump. */
     mov.l .Lretail_stage2_mova_pc,r0
     mov.l .Lretail_stage2_entry,r1
-    mov.l .Lretail_stage2_entry,r2
+    mov.l .Lretail_stage2_original_offset,r2
     mov.l .Lretail_stage2_a0000000,r3
     jmp @r1
     nop
