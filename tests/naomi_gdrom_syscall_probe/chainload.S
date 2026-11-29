@@ -142,7 +142,36 @@ vf3_gd_chainload:
     VF3_RAW_MARK .Lmark_offset_white, .Lwhite_1555, .Lwhite_565
     VF3_RAW_MARK .Lmark_offset_yellow, .Lyellow_1555, .Lyellow_565
 
-    /* Invalidate the executable's data and instruction cache lines. */
+    /* The reference bootstraps retain IP.BIN at 0x8C008000 and use its VBR
+       area, but do not execute its Dreamcast Bootstrap 2. */
+    mov.l .Lip_base,r4
+    mov.l .Lip_bytes,r5
+    add r4,r5
+    mov.l .Lalign_mask,r0
+    and r0,r4
+    mov.l .Licache_array,r1
+    mov.l .Licache_entry_mask,r2
+    mov.l .Licache_valid_mask,r3
+.Linvalidate_ip_cache:
+    mov r4,r6
+    ocbi @r6
+    mov r4,r6
+    add #32,r4
+    mov r6,r7
+    and r2,r6
+    cmp/hi r4,r5
+    or r1,r6
+    and r3,r7
+    bt/s .Linvalidate_ip_cache
+    mov.l r7,@r6
+    VF3_RAW_MARK .Lmark_offset_green, .Lgreen_1555, .Lgreen_565
+
+    /* The raw marker uses r1-r3; reload cache-array state for 1ST_READ. */
+    mov.l .Licache_array,r1
+    mov.l .Licache_entry_mask,r2
+    mov.l .Licache_valid_mask,r3
+
+    /* Invalidate the retail executable's data and instruction cache lines. */
     mov.l .Lentry,r4
     mov.l .Lexec_bytes,r5
     add r4,r5
@@ -163,7 +192,7 @@ vf3_gd_chainload:
     and r3,r7
     bt/s .Linvalidate_exec_cache
     mov.l r7,@r6
-    VF3_RAW_MARK .Lmark_offset_green, .Lgreen_1555, .Lgreen_565
+    VF3_RAW_MARK .Lmark_offset_cyan, .Lcyan_1555, .Lcyan_565
 
     /* Cache-array writes need the documented instruction-fetch delay. */
     nop
@@ -173,7 +202,7 @@ vf3_gd_chainload:
     nop
     nop
     nop
-    VF3_RAW_MARK .Lmark_offset_cyan, .Lcyan_1555, .Lcyan_565
+    VF3_RAW_MARK .Lmark_offset_magenta, .Lmagenta_1555, .Lmagenta_565
 
     /*
      * Do not enter Dreamcast IP.BIN Bootstrap 2. Both working reference ports
@@ -182,7 +211,6 @@ vf3_gd_chainload:
      * and r0-r7 cleared. All BIOS service vectors have already been installed
      * by vf3_gd_install().
      */
-    VF3_RAW_MARK .Lmark_offset_magenta, .Lmagenta_1555, .Lmagenta_565
     VF3_RAW_MARK .Lmark_offset_blue, .Lblue_1555, .Lblue_565
 
     mov.l .Lentry,r8
@@ -245,6 +273,8 @@ vf3_gd_chainload:
 .Lvbr:               .long 0x8c00f400
 .Lfpscr:             .long 0x00040001
 .Lentry:             .long 0x8c010000
+.Lip_base:           .long 0x8c008000
+.Lip_bytes:          .long 0x00008000
 .Lexec_bytes:        .long 1179648
 .Lalign_mask:        .long 0xffffffe0
 .Licache_array:      .long 0xf0000000
