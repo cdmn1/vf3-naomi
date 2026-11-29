@@ -267,8 +267,15 @@ vf3_bootstrap_shim_start:
     .align 4
 vf3_bootstrap_retail_marker:
     /* Green marker: Bootstrap 2 reached its retail 1ST_READ call.
-       Preserve r4: the original bootstrap passes 1ST_READ's entry in r4. */
-    mov r4,r7
+       Preserve every register and PR across this diagnostic wrapper. */
+    mov.l r0,@-r15
+    mov.l r1,@-r15
+    mov.l r2,@-r15
+    mov.l r3,@-r15
+    mov.l r4,@-r15
+    mov.l r5,@-r15
+    mov.l r6,@-r15
+    mov.l r7,@-r15
     mov.l .Lboot2_fbreg,r0
     mov.l @r0,r1
     mov.l .Lboot2_mask,r2
@@ -293,7 +300,14 @@ vf3_bootstrap_retail_marker:
     add #2,r1
     dt r5
     bf 6b
-    mov r7,r4
+    mov.l @r15+,r7
+    mov.l @r15+,r6
+    mov.l @r15+,r5
+    mov.l @r15+,r4
+    mov.l @r15+,r3
+    mov.l @r15+,r2
+    mov.l @r15+,r1
+    mov.l @r15+,r0
     mov.l .Lboot2_target,r0
     jmp @r0
     nop
