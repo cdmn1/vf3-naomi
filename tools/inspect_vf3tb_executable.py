@@ -22,7 +22,12 @@ out = [
     "KNOWN ADDRESS LITERALS (both byte orders):",
 ]
 known = [
-    (0x8C0000BC, "BIOS service pointer"),
+    (0x8C0000B0, "system-info vector"),
+    (0x8C0000B4, "ROM-font vector"),
+    (0x8C0000B8, "flash-ROM vector"),
+    (0x8C0000BC, "GD-ROM/misc vector"),
+    (0x8C0000C0, "additional GD-ROM vector candidate"),
+    (0x8C0000E0, "system/exception vector candidate"),
     (0x8C001006, "REIOS entry reference"),
     (0x8C0360C8, "_gdFsDaPlaySct candidate"),
     (0x8C0430A0, "modeled syscall stub A"),
@@ -73,6 +78,13 @@ if path.stem.lower() == "reload":
         stub_vas[0x8C012BC0 + number * 0x14] = f"RELOAD service r7={number}"
     stub_vas[0x8C012CD8] = "RELOAD service r6=-1,r7=0"
     stub_vas[0x8C012CEC] = "RELOAD service r6=-1,r7=1"
+vector_vas = {
+    0x8C0000B0: "system-info vector", 0x8C0000B4: "ROM-font vector",
+    0x8C0000B8: "flash-ROM vector", 0x8C0000BC: "GD-ROM/misc vector",
+    0x8C0000C0: "additional GD-ROM vector candidate",
+    0x8C0000E0: "system/exception vector candidate",
+}
+vector_refs = []
 stub_aliases = {value: label for value, label in stub_vas.items()}
 stub_aliases.update({value & 0x0FFFFFFF: label + " (P0 alias)" for value, label in stub_vas.items()})
 helper_aliases = {0x8C0431D8: "read-mode selector helper", 0x0C0431D8: "read-mode selector helper (P0 alias)", 0x8C0431DA: "read-mode selector helper +2", 0x0C0431DA: "read-mode selector helper +2 (P0 alias)", 0x8C050E8A: "DMA buffer/cache preparation helper", 0x0C050E8A: "DMA buffer/cache preparation helper (P0 alias)", 0x8C050C60: "aligned DMA buffer preparation helper", 0x0C050C60: "aligned DMA buffer preparation helper (P0 alias)"}
@@ -94,6 +106,8 @@ for offset in range(0, len(data) - 1, 2):
             stub_refs.append((offset, insn_va, literal_off, literal_value, stub_aliases[literal_value], (insn >> 8) & 0xF))
         if literal_value in helper_aliases:
             helper_refs.append((offset, insn_va, literal_off, literal_value, helper_aliases[literal_value], (insn >> 8) & 0xF))
+        if literal_value in vector_vas:
+            vector_refs.append((offset, insn_va, literal_off, literal_value, vector_vas[literal_value], (insn >> 8) & 0xF))
 for ref in pc_refs[:100]:
     off, va, lit_off, value, label, reg = ref
     out.append(f"code file+0x{off:X} VA=0x{va:08X}: mov.l @(PC literal file+0x{lit_off:X}),r{reg} -> 0x{value:08X} [{label}]")
@@ -106,6 +120,12 @@ for ref in stub_refs[:160]:
 if not stub_refs:
     out.append("No direct PC-relative references to the known stub addresses/aliases.")
 
+out.extend(["", "PC-RELATIVE REFERENCES TO DREAMCAST BIOS VECTOR ADDRESSES:"])
+for ref in vector_refs[:160]:
+    off, va, lit_off, value, label, reg = ref
+    out.append(f"code file+0x{off:X} VA=0x{va:08X}: mov.l literal file+0x{lit_off:X},r{reg} -> 0x{value:08X} [{label}]")
+if not vector_refs:
+    out.append("No direct PC-relative references to the scanned BIOS vector addresses.")
 out.extend(["", "ASCII STRINGS MATCHING GD/GDFS/ROM/SYSCALL/DMA TERMS:"])
 for match in re.finditer(rb"[ -~]{4,}", data):
     value = match.group().decode("ascii", "replace")
@@ -136,9 +156,9 @@ if subprocess.call(["sh", "-c", f"command -v {objdump} >/dev/null 2>&1"]) == 0:
         match = re.match(r"^([0-9a-fA-F]+):", line)
         if match and 0x8C043000 <= int(match.group(1), 16) < 0x8C043200:
             out.append(line)
-    out.extend(["", "ALL INSTRUCTIONS REFERENCING THE BIOS SERVICE POINTER OR KNOWN STUB ADDRESSES:"])
+    out.extend(["", "ALL INSTRUCTIONS REFERENCING SCANNED BIOS VECTOR ADDRESSES:"])
     for line in disassembly:
-        if re.search(r"8c0000bc|8c0430[0-9a-f]{2}", line, re.I):
+        if re.search(r"8c0000(b0|b4|b8|bc|c0|e0)", line, re.I):
             out.append(line)
     out.extend(["", "SERVICE-VECTOR STUB WINDOWS (every mov.l literal resolving to 0x8C0000BC):"])
     for index, line in enumerate(disassembly):
@@ -161,6 +181,12 @@ if subprocess.call(["sh", "-c", f"command -v {objdump} >/dev/null 2>&1"]) == 0:
             out.extend(disassembly[max(0, index - 5):min(len(disassembly), index + 9)])
     out.extend(["", "SH-4 CALLSITE WINDOWS FOR BIOS SYSCALL STUBS:"])
     for ref in stub_refs[:60]:
+        index = address_to_line.get(ref[1])
+        if index is not None:
+            out.append(f"--- {ref[4]} at VA 0x{ref[1]:08X} (literal 0x{ref[3]:08X}) ---")
+            out.extend(disassembly[max(0, index - 8):min(len(disassembly), index + 12)])
+    out.extend(["", "SH-4 CALLSITE WINDOWS FOR BIOS VECTOR REFERENCES:"])
+    for ref in vector_refs[:80]:
         index = address_to_line.get(ref[1])
         if index is not None:
             out.append(f"--- {ref[4]} at VA 0x{ref[1]:08X} (literal 0x{ref[3]:08X}) ---")
