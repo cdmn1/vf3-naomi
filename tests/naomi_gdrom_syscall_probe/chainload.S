@@ -29,9 +29,10 @@
     dt r5
     bf 3b
     .endm
-    /* Preserve r0-r6 in fixed IP.BIN RAM scratch; do not rely on stack. */
+    /* Preserve r0-r6 in fixed IP.BIN RAM scratch; do not rely on stack.
+       The literal is local to each expansion to stay inside SH-4 PC range. */
     .macro VF3_SAFE_MARK offset, color1555, color565
-    mov.l .Ldiag_scratch,r10
+    mov.l 9f,r10
     mov.l r0,@(0,r10)
     mov.l r1,@(4,r10)
     mov.l r2,@(8,r10)
@@ -40,7 +41,6 @@
     mov.l r5,@(20,r10)
     mov.l r6,@(24,r10)
     VF3_RAW_MARK \offset, \color1555, \color565
-    mov.l .Ldiag_scratch,r10
     mov.l @(0,r10),r0
     mov.l @(4,r10),r1
     mov.l @(8,r10),r2
@@ -48,6 +48,11 @@
     mov.l @(16,r10),r4
     mov.l @(20,r10),r5
     mov.l @(24,r10),r6
+    bra 8f
+    nop
+    .align 2
+9:  .long 0xac00f000
+8:
     .endm
     .macro VF3_STAGE value, diagptr=.Ldiag_stage
     mov.l \diagptr,r0
@@ -117,7 +122,13 @@ vf3_gd_chainload:
 
     mov.l @r1,r4
     cmp/eq r11,r4
-    bf .Lcopy_probe_fail
+    bt .Lcopy_probe_ok
+    nop
+    VF3_SAFE_MARK .Lstage_offset_fail, .Lred_1555, .Lred_565
+.Lcopy_probe_halt:
+    bra .Lcopy_probe_halt
+    nop
+.Lcopy_probe_ok:
     VF3_SAFE_MARK .Lstage_offset_readback, .Lmagenta_1555, .Lmagenta_565
 
     /* Use only assembly checkpoints after this point. The C screen renderer
@@ -265,6 +276,7 @@ vf3_gd_chainload:
 .Lstage_offset_source: .long 384
 .Lstage_offset_write: .long 448
 .Lstage_offset_readback: .long 512
+.Lstage_offset_fail: .long 832
 .Lcopy_progress_offset1: .long 576
 .Lcopy_progress_offset2: .long 640
 .Lcopy_progress_offset3: .long 704
@@ -273,7 +285,6 @@ vf3_gd_chainload:
 .Lcopy_progress_second:  .long 147456
 .Lcopy_progress_third:   .long 73728
 .Lcopy_progress_quarter: .long 73728
-.Ldiag_scratch: .long 0xac00f000
 .Lmark_offset_yellow: .long 128
 .Lmark_offset_white:  .long 256
 .Lmark_offset_green:  .long 384
