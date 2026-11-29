@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Read-only structural reconnaissance and NAOMI boot-header decoding for known-working ROM images.
 
-The tool deliberately emits metadata and short string/signature inventories only.
+The tool emits metadata, boot-header decoding, and string/signature inventories.
+The companion workflow also extracts and disassembles the declared SH-4 entry region.
 It does not modify, repack, or redistribute the supplied ROM images.
 """
 from __future__ import annotations
