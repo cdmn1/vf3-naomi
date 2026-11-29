@@ -51,16 +51,23 @@ resident high-RAM chainloader:
    executable.
 4. Masks interrupts and transfers control to IP.BIN Bootstrap 1 at
    `0x8C00B800`. This deliberately skips the BIOS-owned license-screen stage
-   at `0x8C008300`; Bootstrap 1 is expected to continue through Bootstrap 2
-   and then transfer control to retail `1ST_READ.BIN`.
+   at `0x8C008300`; Bootstrap 1 should continue through Bootstrap 2 and then
+   transfer control to retail `1ST_READ.BIN`.
 
-**This v235 build is the first actual attempt to execute the IP.BIN bootstrap
-and reach the retail executable.** Earlier builds stopped at diagnostic
-checkpoints or attempted an incorrect direct entry. A successful GitHub build
-only confirms that the image compiled and packaged; it does not prove that the
-bootstrap or game will run. There is no on-screen checkpoint after the final
-jump, so a black/red screen still means the retail handoff has not been
-verified.
+**Important handoff correction:** the previous chainload builds installed an
+exception-monitor vector at `0x8C00F500` / `0x8C00F800`, which overlaps
+Dreamcast IP.BIN Bootstrap 2 at `0x8C00E000–0x8C00FFFF`. That overwrote part
+of Bootstrap 2 before it could run and explains the repeated red-screen
+results. The current handoff path no longer calls that monitor setup and
+preserves Bootstrap 2 intact. The on-screen diagnostic now labels this
+`BOOTSTRAP 2: PRESERVED`.
+
+A successful GitHub build only confirms that the image compiled and packaged;
+it does not prove that the bootstrap or game will run. There is no on-screen
+checkpoint after the final jump, so a black/red screen still means the retail
+handoff has not been verified. This is the first build with the identified
+Bootstrap 2 overwrite removed; the next Flycast run is the decisive test of
+whether the IP.BIN bootstrap reaches the retail executable.
 
 The resident GD-ROM bridge remains in `0x8D000000–0x8D030000` so subsequent
 retail GD-ROM requests can be serviced if startup reaches them. Even a
