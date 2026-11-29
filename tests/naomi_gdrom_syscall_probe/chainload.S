@@ -205,7 +205,7 @@ vf3_gd_chainload:
 .Lshim_word_count:    .long (vf3_bootstrap_shim_end - vf3_bootstrap_shim_start) / 4
 .Lretail_marker_pointer: .long 0xac00e0ac
 .Lretail_marker_entry: .long 0x8c00e200 + (vf3_bootstrap_retail_marker - vf3_bootstrap_shim_start)
-.Lip_entry:           .long 0x8c00e200
+.Lip_entry:           .long 0xac00e200
 .Lexec_bytes:        .long 1179648
 .Lalign_mask:        .long 0xffffffe0
 .Licache_array:      .long 0xf0000000
