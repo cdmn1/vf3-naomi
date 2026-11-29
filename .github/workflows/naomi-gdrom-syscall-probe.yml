@@ -489,14 +489,17 @@ jobs:
           Test mapping: FAD 45150 -> NetDIMM image offset 0
           Resident code/data/map/128 KiB FlashROM: linked at 0x8D000000 and copied from embedded blob at runtime
           KOS sbrk heap ceiling: below 0x8D000000
-          Boot path: reference-style custom NAOMI handoff; keeps IP.BIN VBR area but bypasses Dreamcast Bootstrap 2\n          BIOS services: synthetic system ID, ROM font pointer, RAM-backed 128 KiB FlashROM, GD-ROM bridge, fatal E0 handler\n          Scope: resident bridge and DMA transport probe plus retail handoff; not the retail game image
+          Boot path: reference-style custom NAOMI handoff; keeps IP.BIN VBR area but bypasses Dreamcast Bootstrap 2
+          BIOS services: synthetic system ID, ROM font pointer, RAM-backed 128 KiB FlashROM, GD-ROM bridge, fatal E0 handler
+          Scope: resident bridge and DMA transport probe plus retail handoff; not the retail game image
           EOF
           cat >> "$GITHUB_STEP_SUMMARY" <<EOF
           ## GD-ROM syscall bridge probe
           - ROM: ${ROM}
           - Size: ${SIZE} bytes
           - SHA-256: ${SHA}
-          - BIOS service vectors: B0/B4/B8/BC/C0/E0\n          - Reference-style custom NAOMI handoff; IP.BIN VBR area retained, Bootstrap 2 bypassed
+          - BIOS service vectors: B0/B4/B8/BC/C0/E0
+          - Reference-style custom NAOMI handoff; IP.BIN VBR area retained, Bootstrap 2 bypassed
           - DMAREAD and PIOREAD both route through Naomi Holly DMA
           EOF
         shell: bash
