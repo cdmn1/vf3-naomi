@@ -216,12 +216,6 @@ vf3_gd_chainload:
 .Lstage_offset_source: .long 384
 .Lstage_offset_write: .long 448
 .Lstage_offset_readback: .long 512
-.Lstage_offset_fail: .long 832
-.Lstage_offset_stack: .long 256
-.Lstage_offset_sr: .long 320
-.Lstage_offset_source: .long 384
-.Lstage_offset_write: .long 448
-.Lstage_offset_readback: .long 512
 .Lstage_offset_fail: .long 1024
 .Lmark_offset_yellow: .long 576
 .Lmark_offset_white:  .long 640
