@@ -180,7 +180,35 @@ def inspect(path: pathlib.Path, label: str, outdir: pathlib.Path) -> tuple[str, 
                 chunk = exe[i:i + 16]
                 report.append(f"{src + i:08X}: " + " ".join(f"{b:02X}" for b in chunk).ljust(47) + "  " + "".join(chr(b) if 32 <= b <= 126 else "." for b in chunk))
             report.append("```")
-        report.append("")
+        # The second descriptor appears at 0x3C0 in both references; report it
+        # independently so its relationship to the primary descriptor is explicit.
+        src2, dst2, len2 = struct.unpack_from("<III", data, 0x3C0)
+        report.extend([
+            "### Secondary descriptor (0x3C0)",
+            "",
+            f"- Source offset: 0x{src2:08X}",
+            f"- Destination: 0x{dst2:08X}",
+            f"- Length: 0x{len2:08X}",
+            f"- Identical to primary descriptor: {'yes' if (src2, dst2, len2) == (src, dst, length) else 'no'}",
+            "",
+        ])
+        if length and src + length <= size and dst <= entry < dst + length:
+            entry_file_offset = src + (entry - dst)
+            entry_bytes = data[entry_file_offset:entry_file_offset + 0x100]
+            report.extend([
+                "### Bytes at declared entry point",
+                "",
+                f"- Entry RAM address: 0x{entry:08X}",
+                f"- Corresponding file offset: 0x{entry_file_offset:08X}",
+                f"- Offset within loaded block: 0x{entry - dst:08X}",
+                "- First 256 bytes at entry point:",
+                "",
+                "```",
+            ])
+            for i in range(0, len(entry_bytes), 16):
+                chunk = entry_bytes[i:i + 16]
+                report.append(f"{entry_file_offset + i:08X}: " + " ".join(f"{b:02X}" for b in chunk).ljust(47) + "  " + "".join(chr(b) if 32 <= b <= 126 else "." for b in chunk))
+            report.extend(["```", ""])
     report.extend(["## Embedded signatures", ""])
     for name, sig in SIGNATURES.items():
         hits = signature_hits(data, sig)
