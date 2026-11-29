@@ -2,7 +2,7 @@
 """Read-only structural reconnaissance and NAOMI boot-header decoding for known-working ROM images.
 
 The tool emits metadata, boot-header decoding, and string/signature inventories.
-The companion workflow also extracts and disassembles the declared SH-4 entry region.
+The companion workflow also extracts and disassembles a 0x2000-byte window at the declared SH-4 entry point.
 It does not modify, repack, or redistribute the supplied ROM images.
 """
 from __future__ import annotations
