@@ -50,71 +50,10 @@ jobs:
           echo "$ARCHIVE_SHA256  $RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z" | sha256sum --check
           echo "$EXECUTABLE_SHA256  $RUNNER_TEMP/vf3tb-assets/1ST_READ.BIN" | sha256sum --check
           7z t "$RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z"
-          7z l "$RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z" > "$RUNNER_TEMP/vf3tb-assets/archive-listing.txt"
+          7z l "$RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z" > archive-listing.txt
           echo "VF3TB archive entries matching executable/reload names:"
-          grep -Ei '(^|[/\\])(1ST_READ|RELOAD)(\.BIN)?
-      - name: Cross-check standalone executable against archive
-        shell: bash
-        run: |
-          set -euo pipefail
-          archive="$RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z"
-          entry="$(7z l -slt "$archive" | awk -F' = ' '/^Path = / {p=$2} /^Size = 1179648$/ {print p}')"
-          test -n "$entry"
-          7z x -so "$archive" "$entry" > "$RUNNER_TEMP/vf3tb-assets/archive-1ST_READ.BIN"
-          cmp "$RUNNER_TEMP/vf3tb-assets/1ST_READ.BIN" "$RUNNER_TEMP/vf3tb-assets/archive-1ST_READ.BIN"
-          echo "Standalone 1ST_READ.BIN matches the copy inside the full archive."
-          echo "Archive entry: $entry" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Inspect retail 1ST_READ.BIN SH-4 code
-        shell: bash
-        run: |
-          set -euo pipefail
-          cp "$RUNNER_TEMP/vf3tb-assets/1ST_READ.BIN" ./1ST_READ.BIN
-          python3 tools/inspect_vf3tb_executable.py 1ST_READ.BIN
-          cat 1st_read-inspection.txt >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload inspection reports only
-        uses: actions/upload-artifact@v4
-        with:
-          name: vf3tb-retail-1st-read-inspection-v2
-          path: |
-            1st_read-inspection.txt
-            1st_read-sh4-disassembly.txt
-            archive-listing.txt
-          if-no-files-found: error
-          retention-days: 30
- "$RUNNER_TEMP/vf3tb-assets/archive-listing.txt" || true
-          if grep -Eiq '(^|[/\\])RELOAD(\.BIN)?
-      - name: Cross-check standalone executable against archive
-        shell: bash
-        run: |
-          set -euo pipefail
-          archive="$RUNNER_TEMP/vf3tb-assets/dc-vf3tb-usa.7z"
-          entry="$(7z l -slt "$archive" | awk -F' = ' '/^Path = / {p=$2} /^Size = 1179648$/ {print p}')"
-          test -n "$entry"
-          7z x -so "$archive" "$entry" > "$RUNNER_TEMP/vf3tb-assets/archive-1ST_READ.BIN"
-          cmp "$RUNNER_TEMP/vf3tb-assets/1ST_READ.BIN" "$RUNNER_TEMP/vf3tb-assets/archive-1ST_READ.BIN"
-          echo "Standalone 1ST_READ.BIN matches the copy inside the full archive."
-          echo "Archive entry: $entry" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Inspect retail 1ST_READ.BIN SH-4 code
-        shell: bash
-        run: |
-          set -euo pipefail
-          cp "$RUNNER_TEMP/vf3tb-assets/1ST_READ.BIN" ./1ST_READ.BIN
-          python3 tools/inspect_vf3tb_executable.py 1ST_READ.BIN
-          cat 1st_read-inspection.txt >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload inspection reports only
-        uses: actions/upload-artifact@v4
-        with:
-          name: vf3tb-retail-1st-read-inspection-v2
-          path: |
-            1st_read-inspection.txt
-            1st_read-sh4-disassembly.txt
-          if-no-files-found: error
-          retention-days: 30
- "$RUNNER_TEMP/vf3tb-assets/archive-listing.txt"; then
+          grep -Ei '(^|/)1ST_READ(\.BIN)?$|(^|/)RELOAD(\.BIN)?$' archive-listing.txt || true
+          if grep -Eiq '(^|/)RELOAD(\.BIN)?$' archive-listing.txt; then
             echo "RELOAD_PRESENT=yes" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "RELOAD_PRESENT=no" >> "$GITHUB_STEP_SUMMARY"
@@ -142,12 +81,13 @@ jobs:
           python3 tools/inspect_vf3tb_executable.py 1ST_READ.BIN
           cat 1st_read-inspection.txt >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload inspection reports only
+      - name: Upload inspection reports and archive inventory only
         uses: actions/upload-artifact@v4
         with:
-          name: vf3tb-retail-1st-read-inspection-v2
+          name: vf3tb-retail-1st-read-inspection-v3
           path: |
             1st_read-inspection.txt
             1st_read-sh4-disassembly.txt
+            archive-listing.txt
           if-no-files-found: error
           retention-days: 30
