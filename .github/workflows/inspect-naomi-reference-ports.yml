@@ -1,0 +1,75 @@
+name: Inspect successful Dreamcast-to-Naomi reference ports
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-reference-roms:
+    name: Download, verify and inspect reference ROMs
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out VF3 Naomi analysis tools
+        uses: actions/checkout@v4
+
+      - name: Download and verify private Naomi reference assets
+        env:
+          ASSETS_TOKEN: ${{ secrets.NAOMI_ASSETS_TOKEN }}
+          IKARUGA_URL: "https://api.github.com/repos/cdmn1/naomi-reference-assets/releases/assets/808573936"
+          IKARUGA_SHA256: "ebb11bacf5c7c64c05dd1778230f174f6ae4232d76746ac7e5349fce6000a053"
+          DAYTONA_URL: "https://api.github.com/repos/cdmn1/naomi-reference-assets/releases/assets/808575100"
+          DAYTONA_SHA256: "978f3f532d5532dbf172484288ef7b8dbff88483d5c4feb24c9df09d5fccd542"
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${ASSETS_TOKEN:-}" ]; then
+            echo "::error::Missing NAOMI_ASSETS_TOKEN repository secret."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/naomi-reference" reference-analysis
+          curl --fail --location --retry 3 --retry-delay 2 \
+            --header "Authorization: Bearer $ASSETS_TOKEN" \
+            --header "Accept: application/octet-stream" \
+            "$IKARUGA_URL" \
+            --output "$RUNNER_TEMP/naomi-reference/n1-ikaruga-dc.bin.gz"
+          echo "$IKARUGA_SHA256  $RUNNER_TEMP/naomi-reference/n1-ikaruga-dc.bin.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/naomi-reference/n1-ikaruga-dc.bin.gz"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            --header "Authorization: Bearer $ASSETS_TOKEN" \
+            --header "Accept: application/octet-stream" \
+            "$DAYTONA_URL" \
+            --output "$RUNNER_TEMP/naomi-reference/n1-hb-daytonausa2001.bin.gz"
+          echo "$DAYTONA_SHA256  $RUNNER_TEMP/naomi-reference/n1-hb-daytonausa2001.bin.gz" | sha256sum --check
+          gzip --test "$RUNNER_TEMP/naomi-reference/n1-hb-daytonausa2001.bin.gz"
+          echo "Both private reference archives downloaded and SHA-256 verified."
+
+      - name: Decompress reference ROMs into temporary runner storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          gzip --decompress --keep "$RUNNER_TEMP/naomi-reference/n1-ikaruga-dc.bin.gz"
+          gzip --decompress --keep "$RUNNER_TEMP/naomi-reference/n1-hb-daytonausa2001.bin.gz"
+          test -s "$RUNNER_TEMP/naomi-reference/n1-ikaruga-dc.bin"
+          test -s "$RUNNER_TEMP/naomi-reference/n1-hb-daytonausa2001.bin"
+          printf 'Ikaruga raw image: %s bytes\n' "$(stat -c '%s' "$RUNNER_TEMP/naomi-reference/n1-ikaruga-dc.bin")"
+          printf 'Daytona USA 2001 raw image: %s bytes\n' "$(stat -c '%s' "$RUNNER_TEMP/naomi-reference/n1-hb-daytonausa2001.bin")"
+
+      - name: Generate structural reports
+        run: |
+          set -euo pipefail
+          python3 tools/analyze_naomi_reference_ports.py \
+            --ikaruga "$RUNNER_TEMP/naomi-reference/n1-ikaruga-dc.bin" \
+            --daytona "$RUNNER_TEMP/naomi-reference/n1-hb-daytonausa2001.bin" \
+            --out reference-analysis
+          sha256sum reference-analysis/*.md > reference-analysis/SHA256SUMS.txt
+
+      - name: Upload text reports only
+        uses: actions/upload-artifact@v4
+        with:
+          name: naomi-reference-port-analysis
+          path: reference-analysis/
+          if-no-files-found: error
+          retention-days: 30
