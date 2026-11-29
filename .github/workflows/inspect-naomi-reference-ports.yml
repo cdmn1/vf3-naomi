@@ -103,10 +103,10 @@ jobs:
               raw.write_bytes(code)
               print(f"{name}: entry=0x{entry:08X}, file_offset=0x{file_offset:08X}, bytes={len(code)}")
           PY
-          sh4-linux-gnu-objdump -D -b binary -m sh4 --adjust-vma=0x0C028000 --insn-width=2 \
+          sh4-linux-gnu-objdump -D -EL -b binary -m sh4 --adjust-vma=0x0C028000 --insn-width=2 \
             reference-analysis/n1-ikaruga-dc.entry-0x0c028000.bin \
             > reference-analysis/n1-ikaruga-dc.entry.disasm.txt
-          sh4-linux-gnu-objdump -D -b binary -m sh4 --adjust-vma=0x0C028000 --insn-width=2 \
+          sh4-linux-gnu-objdump -D -EL -b binary -m sh4 --adjust-vma=0x0C028000 --insn-width=2 \
             reference-analysis/n1-hb-daytonausa2001.entry-0x0c028000.bin \
             > reference-analysis/n1-hb-daytonausa2001.entry.disasm.txt
           diff -u \
