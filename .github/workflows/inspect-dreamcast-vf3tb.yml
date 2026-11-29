@@ -136,6 +136,36 @@ jobs:
           PY
           cat archive-reload-reference-scan.txt >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Extract contexts for RELOAD references
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/vf3tb-assets/full-extract" > archive-reload-reference-context.txt <<'PY'
+          from pathlib import Path
+          import sys
+          root=Path(sys.argv[1])
+          cases=[
+            ("MOVIE.BIN",[0x3EE0C]),
+            ("1ST_READ.BIN",[0xA25ED,0xCF3,0x2784D]),
+            ("VF3TBE3.BIN",[0x925ED,0xCF3,0x1784D]),
+          ]
+          print("CONTEXT AROUND RELOAD NAME / CANDIDATE 0x8CE00000 REFERENCES")
+          for name, offsets in cases:
+            p=next((x for x in root.rglob("*") if x.is_file() and x.name.upper()==name),None)
+            if not p:
+              print(f"\n{name}: NOT FOUND")
+              continue
+            data=p.read_bytes()
+            print(f"\n{name}: size={len(data)}")
+            for off in offsets:
+              lo=max(0,off-96); hi=min(len(data),off+160)
+              chunk=data[lo:hi]
+              print(f"--- file offset 0x{off:X}, window 0x{lo:X}-0x{hi:X} ---")
+              print("HEX:",chunk.hex(" "))
+              print("ASCII:",''.join(chr(b) if 32<=b<127 else '.' for b in chunk))
+          PY
+          cat archive-reload-reference-context.txt >> "$GITHUB_STEP_SUMMARY"
+
       - name: Inspect retail 1ST_READ.BIN SH-4 code
         shell: bash
         run: |
@@ -155,5 +185,6 @@ jobs:
             reload-inspection.txt
             reload-sh4-disassembly-assumed-0x8CE00000.txt
             archive-reload-reference-scan.txt
+            archive-reload-reference-context.txt
           if-no-files-found: error
           retention-days: 30
