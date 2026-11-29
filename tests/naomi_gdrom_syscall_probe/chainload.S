@@ -4,8 +4,10 @@
     /* B4 is the one BIOS vector whose selector arrives in r1. The reference
        bootstrap forwards it to r4; keep this tiny thunk independent of C. */
     .global vf3_bios_font_vector
+    .global _vf3_bios_font_vector
     .type vf3_bios_font_vector,@function
 vf3_bios_font_vector:
+_vf3_bios_font_vector:
     tst r1,r1
     bt .Lfont_address
     mov #0,r0
