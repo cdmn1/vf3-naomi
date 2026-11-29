@@ -73,8 +73,19 @@ enters Bootstrap 2 directly. Bootstrap 2 independently establishes the
 cache, stack, SR, VBR, and FPSCR state before calling retail `1ST_READ.BIN`.
 
 A successful GitHub build confirms compilation and packaging, not execution.
-The direct Bootstrap 2 handoff is the next concrete boot attempt; a red screen
-would still mean that the retail executable has not been verified.
+The chainload screen now includes assembly-only progress markers so a failure
+can be localized without serial output:
+
+- Red: resident chainloader entered.
+- White: retail executable copy completed.
+- Yellow: shim copy and Bootstrap 2 entry-pointer patch completed.
+- Cyan: IP.BIN cache invalidation completed.
+- Magenta: retail executable cache invalidation completed.
+- Blue: immediately before jumping to the copied shim.
+- Green: copied shim began executing.
+
+The green marker is at a separate framebuffer offset; it does not overwrite
+the earlier phase markers.
 
 The resident GD-ROM bridge remains in `0x8D000000–0x8D030000` so subsequent
 retail GD-ROM requests can be serviced if startup reaches them. Even a
