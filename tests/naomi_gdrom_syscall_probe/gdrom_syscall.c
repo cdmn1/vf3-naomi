@@ -431,6 +431,7 @@ static VF3_RESIDENT_TEXT uint32_t vf3_bios_system_error_handler(
 #else
     vf3_diag_note_operation(0xe0u, r4, r5, r6);
     for (;;) __asm__ volatile("nop");
+    return (uint32_t)-1;
 #endif
 }
 
