@@ -2,6 +2,9 @@ name: Inspect successful Dreamcast-to-Naomi reference ports
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'tools/analyze_naomi_reference_ports.py'
 
 permissions:
   contents: read
