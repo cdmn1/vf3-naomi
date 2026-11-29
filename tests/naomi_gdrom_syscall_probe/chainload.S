@@ -266,7 +266,9 @@ vf3_bootstrap_shim_start:
 
     .align 4
 vf3_bootstrap_retail_marker:
-    /* Green marker: Bootstrap 2 reached its retail 1ST_READ call. */
+    /* Green marker: Bootstrap 2 reached its retail 1ST_READ call.
+       Preserve r4: the original bootstrap passes 1ST_READ's entry in r4. */
+    mov r4,r7
     mov.l .Lboot2_fbreg,r0
     mov.l @r0,r1
     mov.l .Lboot2_mask,r2
@@ -291,6 +293,7 @@ vf3_bootstrap_retail_marker:
     add #2,r1
     dt r5
     bf 6b
+    mov r7,r4
     mov.l .Lboot2_target,r0
     jmp @r0
     nop
