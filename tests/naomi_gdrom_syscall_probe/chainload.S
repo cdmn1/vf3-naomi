@@ -165,7 +165,12 @@ vf3_gd_chainload:
     or r1,r0
     ldc r0,sr
 
-    /* Enter Bootstrap 2 directly. Bootstrap 1 contains extra Dreamcast BIOS-vector calls; NAOMI does not provide that BIOS path. Bootstrap 2 self-initializes the SH-4 and launches 1ST_READ.BIN. */
+    /* White checkpoint in the chainloader immediately before the shim jump.
+       If this appears but the shim's green overwrite does not, the branch or
+       instruction fetch at the copied P2 entry is the failing boundary. */
+    VF3_RAW_MARK .Lmark_offset_white, .Lwhite_1555, .Lwhite_565
+
+    /* Enter the copied shim through the uncached P2 alias. */
     mov.l .Lip_entry,r0
     jmp @r0
     nop
@@ -259,8 +264,8 @@ vf3_bootstrap_shim_start:
 .Lboot1_cfg:      .long 0xa05f8044
 .Lboot1_mask:     .long 0x007fffff
 .Lboot1_vram:     .long 0xa5000000
-.Lboot1_white1555:.long 0x00007fff
-.Lboot1_white565: .long 0x0000ffff
+.Lboot1_white1555:.long 0x000003e0
+.Lboot1_white565: .long 0x000007e0
 .Lboot1_offset:   .long 256
 .Lboot1_target:   .long 0x8c00e000
 
