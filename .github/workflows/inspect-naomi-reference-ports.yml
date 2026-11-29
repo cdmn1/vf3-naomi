@@ -21,6 +21,12 @@ jobs:
       - name: Validate analysis script syntax
         run: python3 -m py_compile tools/analyze_naomi_reference_ports.py
 
+      - name: Install SH-4 disassembler
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes binutils-sh4-linux-gnu
+          sh4-linux-gnu-objdump --version
+
       - name: Download and verify private Naomi reference assets
         env:
           ASSETS_TOKEN: ${{ secrets.NAOMI_ASSETS_TOKEN }}
@@ -71,6 +77,42 @@ jobs:
             --daytona "$RUNNER_TEMP/naomi-reference/n1-hb-daytonausa2001.bin" \
             --out reference-analysis
           sha256sum reference-analysis/*.md > reference-analysis/SHA256SUMS.txt
+
+      - name: Disassemble declared SH-4 entry regions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/naomi-reference" reference-analysis <<'PY'
+          import pathlib, struct, sys
+          src_dir, out_dir = map(pathlib.Path, sys.argv[1:])
+          cases = [
+              ("n1-ikaruga-dc", src_dir / "n1-ikaruga-dc.bin"),
+              ("n1-hb-daytonausa2001", src_dir / "n1-hb-daytonausa2001.bin"),
+          ]
+          for name, path in cases:
+              data = path.read_bytes()
+              src, dst, length = struct.unpack_from("<III", data, 0x360)
+              entry = struct.unpack_from("<I", data, 0x420)[0]
+              if not length or src + length > len(data) or not (dst <= entry < dst + length):
+                  raise SystemExit(f"Invalid executable descriptor in {name}")
+              file_offset = src + (entry - dst)
+              code = data[file_offset:file_offset + 0x2000]
+              if len(code) != 0x2000:
+                  raise SystemExit(f"Truncated entry window in {name}")
+              raw = out_dir / f"{name}.entry-0x{entry:08x}.bin"
+              raw.write_bytes(code)
+              print(f"{name}: entry=0x{entry:08X}, file_offset=0x{file_offset:08X}, bytes={len(code)}")
+          PY
+          sh4-linux-gnu-objdump -D -b binary -m sh4 --adjust-vma=0x0C028000 --insn-width=2 \
+            reference-analysis/n1-ikaruga-dc.entry-0x0c028000.bin \
+            > reference-analysis/n1-ikaruga-dc.entry.disasm.txt
+          sh4-linux-gnu-objdump -D -b binary -m sh4 --adjust-vma=0x0C028000 --insn-width=2 \
+            reference-analysis/n1-hb-daytonausa2001.entry-0x0c028000.bin \
+            > reference-analysis/n1-hb-daytonausa2001.entry.disasm.txt
+          diff -u \
+            reference-analysis/n1-ikaruga-dc.entry.disasm.txt \
+            reference-analysis/n1-hb-daytonausa2001.entry.disasm.txt \
+            > reference-analysis/entry-disassembly.diff.txt || test "$?" -eq 1
 
       - name: Upload text reports only
         uses: actions/upload-artifact@v4
