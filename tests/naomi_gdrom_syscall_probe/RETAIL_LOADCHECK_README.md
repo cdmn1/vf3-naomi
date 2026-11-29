@@ -38,7 +38,7 @@ Load the resulting combined image as a NAOMI NetDIMM image. The diagnostic
 screen should first show the existing DMA/PIO checks passing, followed by:
 
 - `BIOS SERVICE VECTORS: B0/B4/B8/BC/C0/E0`
-- `IP.BIN BOOT AREA: PASS`
+- `NAOMI VBR VECTOR AREA: PRESERVED`
 - `RETAIL 1ST_READ LOAD: PASS`
 - `1ST_READ SHA256: MATCH`
 
@@ -53,13 +53,17 @@ Bootstrap 2. That path repeatedly stopped at the red screen. The current path
 uses the CPU entry state observed in both successful reference ports
 (Ikaruga and Daytona):
 
-- The replacement IP.BIN remains installed at `0x8C008000`; its VBR area is
-  retained.
-- Dreamcast Bootstrap 1 and Bootstrap 2 are both bypassed.
+- No Dreamcast IP template is copied over `0x8C008000-0x8C010000`.
+  The reference handoff sets `VBR=0x8C00F400`; the Naomi-provided exception
+  and interrupt vectors in that region must remain intact. The pinned generic
+  Dreamcast template is zero-filled at vector slots `0x8C00F500`, `0x8C00F800`
+  and `0x8C00FA00`, so the previous copy would destroy them.
+- Dreamcast Bootstrap 1 and Bootstrap 2 are bypassed; neither is needed for
+  this direct retail handoff.
 - The verified 1,179,648-byte retail executable is copied from staging RAM
   `0xAD100000` to its normal load address `0x8C010000`.
-- Cache lines covering both the IP.BIN area and retail executable are
-  invalidated.
+- Cache lines covering the retail executable are invalidated after its
+  source and relocated-entry literals are patched.
 - BIOS services are installed before handoff:
   - **B0:** synthetic eight-byte system ID, matching the working Ikaruga
     reference strategy. The optional icon selector returns unsupported.
@@ -92,8 +96,8 @@ Each marker occupies a separate framebuffer offset:
 - Magenta at 512: destination read-back matched the source word.
 - Red at 1024: first-word read-back mismatch.
 - White at 640: full 1,179,648-byte retail executable copy completed.
-- Yellow at 576: IP.BIN cache invalidation is next.
-- Green at 704: IP.BIN cache invalidation completed.
+- Yellow at 576: Naomi VBR/vector area is left untouched; retail executable
+  cache invalidation follows.
 - Cyan at 768: retail executable cache invalidation completed.
 - Magenta at 832: cache-array instruction-fetch delay completed.
 - Blue at 960: immediately before the custom CPU state is installed and
@@ -101,11 +105,11 @@ Each marker occupies a separate framebuffer offset:
 
 The resident image now spans the 128 KiB FlashROM backing store in addition to
 its code and diagnostic data. The GD-ROM bridge and FlashROM state remain in
-reserved high RAM; the KOS heap is capped below `0x8D000000).
+reserved high RAM; the KOS heap is capped below `0x8D000000`.
 
 No commercial game assets are committed to the repository or included in
 GitHub Actions artifacts. The base artifact is intentionally compact; append
 your own local asset pack using the supplied PowerShell helper.
 
-The embedded replacement IP template is from Dreamcast-Projects/makeip and is
-distributed under the BSD 2-Clause License. See `THIRD_PARTY_NOTICES.txt`.
+The build no longer embeds or copies a Dreamcast IP template. The original
+Naomi VBR/vector area is preserved for the retail handoff.

@@ -166,42 +166,6 @@ jobs:
           path: .cache/kos-naomi-build.tar
           key: kos-naomi-bootstrap-${{ runner.os }}-${{ steps.kos-revision.outputs.sha }}-naomi-v2
 
-      - name: Fetch and verify open replacement Dreamcast IP template
-        run: |
-          set -euo pipefail
-          TEMPLATE="tests/naomi_gdrom_syscall_probe/ip_template.bin"
-          curl --fail --location --retry 3 --retry-all-errors \
-            "https://raw.githubusercontent.com/Dreamcast-Projects/makeip/146b310e2d03c93648f56df81cd27b3458639f5c/rsrc/templates/ip.tmpl" \
-            -o "$TEMPLATE"
-          test "$(stat -c '%s' "$TEMPLATE")" -eq 32768
-          test "$(git hash-object "$TEMPLATE")" = "9ce8f2a7d6cc444ce198ac28ceef223b9848d17a"
-          echo "Replacement IP.BIN template: 32768 bytes; pinned Git blob verified."
-          python3 - <<'PY'
-          import pathlib
-          source = pathlib.Path("tests/naomi_gdrom_syscall_probe/ip_template.bin")
-          data = source.read_bytes()
-          if len(data) != 0x8000:
-              raise SystemExit(f"Unexpected IP template size: {len(data)}")
-          rows = []
-          for i in range(0, len(data), 16):
-              rows.append("    " + ", ".join(f"0x{x:02x}" for x in data[i:i+16]) + ",")
-          header = "\n".join([
-              "#ifndef VF3_IP_TEMPLATE_DATA_H",
-              "#define VF3_IP_TEMPLATE_DATA_H",
-              "static const uint8_t vf3_ip_template[0x8000] = {",
-              *rows,
-              "};",
-              "#endif",
-              ""
-          ])
-          pathlib.Path("tests/naomi_gdrom_syscall_probe/ip_template_data.h").write_text(header)
-          print("Generated C IP template array: 32768 bytes")
-          PY
-          "$GITHUB_WORKSPACE/.toolchain/sh-elf/bin/sh-elf-objdump" -D -b binary -m sh4 -EL \
-            --adjust-vma=0x8c008000 --start-address=0x8c00b800 \
-            --stop-address=0x8c010000 "$TEMPLATE" > ip-template-bootstrap-disassembly.txt
-          echo "Generated exact SH-4 disassembly for Bootstrap 1 and Bootstrap 2."
-
       - name: Compile and package GD-ROM syscall bridge probe
         env:
           KOS_BASE: ${{ github.workspace }}/kos
@@ -489,7 +453,7 @@ jobs:
           Test mapping: FAD 45150 -> NetDIMM image offset 0
           Resident code/data/map/128 KiB FlashROM: linked at 0x8D000000 and copied from embedded blob at runtime
           KOS sbrk heap ceiling: below 0x8D000000
-          Boot path: reference-style custom NAOMI handoff; keeps IP.BIN VBR area but bypasses Dreamcast Bootstrap 2
+          Boot path: reference-style custom NAOMI handoff; preserves Naomi BIOS VBR/vector memory at 0x8C00F400; bypasses Dreamcast Bootstrap 1/2
           BIOS services: synthetic system ID, ROM font pointer, RAM-backed 128 KiB FlashROM, GD-ROM bridge, fatal E0 handler
           Scope: resident bridge and DMA transport probe plus retail handoff; not the retail game image
           EOF
@@ -499,7 +463,7 @@ jobs:
           - Size: ${SIZE} bytes
           - SHA-256: ${SHA}
           - BIOS service vectors: B0/B4/B8/BC/C0/E0
-          - Reference-style custom NAOMI handoff; IP.BIN VBR area retained, Bootstrap 2 bypassed
+          - Reference-style custom NAOMI handoff; Naomi BIOS VBR/vector memory preserved; Bootstrap 1/2 bypassed
           - DMAREAD and PIOREAD both route through Naomi Holly DMA
           EOF
         shell: bash
@@ -720,7 +684,6 @@ jobs:
           # of public Actions artifacts. This base uses the ROM-end payload
           # offset so it can be combined with the user's own local asset pack.
           mkdir -p vf3-compact-map-base
-          cp ip-template-bootstrap-disassembly.txt vf3-compact-map-base/
           cp "$ROM" "vf3-compact-map-base/vf3-naomi-assetmap-base-v${GITHUB_RUN_NUMBER}.bin"
           cp tests/naomi_gdrom_syscall_probe/vf3_asset_map.h vf3-compact-map-base/
           cp vf3-netdimm-306mb-map.json vf3-compact-map-base/
