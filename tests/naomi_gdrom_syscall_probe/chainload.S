@@ -29,6 +29,25 @@
     dt r5
     bf 3b
     .endm
+    /* Save the copy-loop registers around a framebuffer checkpoint.
+       VF3_RAW_MARK clobbers r0-r6; r8/r9 remain available as thresholds. */
+    .macro VF3_SAFE_MARK offset, color1555, color565
+    mov.l r0,@-r15
+    mov.l r1,@-r15
+    mov.l r2,@-r15
+    mov.l r3,@-r15
+    mov.l r4,@-r15
+    mov.l r5,@-r15
+    mov.l r6,@-r15
+    VF3_RAW_MARK \\offset, \\color1555, \\color565
+    mov.l @r15+,r6
+    mov.l @r15+,r5
+    mov.l @r15+,r4
+    mov.l @r15+,r3
+    mov.l @r15+,r2
+    mov.l @r15+,r1
+    mov.l @r15+,r0
+    .endm
     .macro VF3_STAGE value, diagptr=.Ldiag_stage
     mov.l \diagptr,r0
     mov #\value,r4
@@ -88,13 +107,48 @@ vf3_gd_chainload:
     mov.l .Lsource_p2,r0
     mov.l .Ldest_p2,r1
     mov.l .Lword_count,r2
+    /* Four quarter-way checkpoints prove whether the uncached source-to-
+       destination copy is progressing. r8 holds the next remaining-word
+       threshold; r9 is the fixed quarter size. */
+    mov.l .Lcopy_progress_first,r8
+    mov.l .Lcopy_progress_quarter,r9
 .Lcopy:
     mov.l @r0+,r3
     mov.l r3,@r1
     add #4,r1
     dt r2
+    cmp/eq r8,r2
+    bf .Lcopy_no_checkpoint
+    cmp/eq r8,r2
+    bf .Lcopy_no_checkpoint
+    /* Checkpoint color is selected from the current remaining-word count. */
+    mov.l .Lcopy_progress_first,r7
+    cmp/eq r7,r8
+    bf .Lcopy_progress_2
+    VF3_SAFE_MARK .Lcopy_progress_offset1, .Lwhite_1555, .Lwhite_565
+    bra .Lcopy_checkpoint_done
+    nop
+.Lcopy_progress_2:
+    mov.l .Lcopy_progress_second,r7
+    cmp/eq r7,r8
+    bf .Lcopy_progress_3
+    VF3_SAFE_MARK .Lcopy_progress_offset2, .Lyellow_1555, .Lyellow_565
+    bra .Lcopy_checkpoint_done
+    nop
+.Lcopy_progress_3:
+    mov.l .Lcopy_progress_third,r7
+    cmp/eq r7,r8
+    bf .Lcopy_progress_4
+    VF3_SAFE_MARK .Lcopy_progress_offset3, .Lcyan_1555, .Lcyan_565
+    bra .Lcopy_checkpoint_done
+    nop
+.Lcopy_progress_4:
+    VF3_SAFE_MARK .Lcopy_progress_offset4, .Lmagenta_1555, .Lmagenta_565
+.Lcopy_checkpoint_done:
+    sub r9,r8
+.Lcopy_no_checkpoint:
+    tst r2,r2
     bf .Lcopy
-    VF3_RAW_MARK .Lmark_offset_white, .Lwhite_1555, .Lwhite_565
     /* Copy the position-independent bootstrap checkpoints into unused IP.BIN
        padding. The first marks Bootstrap 2 entry; the second wraps its
        1ST_READ call so we can distinguish bootstrap failure from retail entry. */
@@ -188,6 +242,14 @@ vf3_gd_chainload:
 
 
     .align 4
+.Lcopy_progress_offset1: .long 256
+.Lcopy_progress_offset2: .long 320
+.Lcopy_progress_offset3: .long 448
+.Lcopy_progress_offset4: .long 480
+.Lcopy_progress_first:   .long 221184
+.Lcopy_progress_second:  .long 147456
+.Lcopy_progress_third:   .long 73728
+.Lcopy_progress_quarter: .long 73728
 .Lmark_offset_yellow: .long 128
 .Lmark_offset_white:  .long 256
 .Lmark_offset_green:  .long 384
