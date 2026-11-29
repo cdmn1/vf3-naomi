@@ -22,13 +22,13 @@ _vf3_bios_font_vector:
     .size vf3_bios_font_vector,.-vf3_bios_font_vector
 
     .macro VF3_RAW_MARK offset, color1555, color565, fbreg=.Lfbreg_addr, fbmask=.Lfb_mask, vram=.Lvram_base, fbcfg=.Lfb_cfg_addr
-    mov.l \\fbreg,r0
+    mov.l \fbreg,r0
     mov.l @r0,r1
-    mov.l \\fbmask,r2
+    mov.l \fbmask,r2
     and r2,r1
-    mov.l \\vram,r2
+    mov.l \vram,r2
     or r2,r1
-    mov.l \\fbcfg,r0
+    mov.l \fbcfg,r0
     mov.l @r0,r3
     shlr2 r3
     mov r3,r0
