@@ -150,12 +150,19 @@ vf3_gd_chainload:
      * CPU/VBR/FPSCR setup, immediately before the relocated startup routine.
      * Both trampolines restore the original literals and register state.
      */
-    mov.l .Lretail_stage1_literal_addr,r0
-    mov.l .Lretail_stage1_hook_addr,r1
+    mov.l .Lretail_stage1_literal_addr_patch,r0
+    mov.l .Lretail_stage1_hook_addr_patch,r1
     mov.l r1,@r0
-    mov.l .Lretail_stage2_literal_addr,r0
-    mov.l .Lretail_stage2_hook_offset,r1
+    mov.l .Lretail_stage2_literal_addr_patch,r0
+    mov.l .Lretail_stage2_hook_offset_patch,r1
     mov.l r1,@r0
+
+    .align 4
+.Lretail_stage1_literal_addr_patch: .long 0xac010024
+.Lretail_stage1_hook_addr_patch: .long .Lretail_stage1_hook
+.Lretail_stage2_literal_addr_patch: .long 0xac0101f0
+.Lretail_stage2_hook_offset_patch:
+    .long (.Lretail_stage2_hook + 0x20000000 - 0xac004028)
 
     /* The reference bootstraps retain IP.BIN at 0x8C008000 and use its VBR
        area, but do not execute its Dreamcast Bootstrap 2. */
@@ -377,15 +384,11 @@ vf3_gd_chainload:
 .Lretail_fb_cfg_addr: .long 0xa05f8044
 .Lretail_stage1_literal_addr: .long 0xac010024
 .Lretail_stage1_original_literal_value: .long 0xac004000
-.Lretail_stage1_hook_addr: .long .Lretail_stage1_hook
-.Lretail_stage2_literal_addr: .long 0xac0101f0
 .Lretail_stage2_source_literal_addr: .long 0xac0101f0
 .Lretail_stage2_dest_literal_addr: .long 0xac0040f0
 .Lretail_stage2_original_offset: .long 0x48
 .Lretail_stage2_entry: .long 0xac004070
 .Lretail_stage2_mova_pc: .long 0xac004028
 .Lretail_stage2_a0000000: .long 0xa0000000
-.Lretail_stage2_hook_offset:
-    .long (.Lretail_stage2_hook + 0x20000000 - 0xac004028)
 
     .size vf3_gd_chainload,.-vf3_gd_chainload
