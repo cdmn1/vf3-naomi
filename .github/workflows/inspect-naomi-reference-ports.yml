@@ -15,6 +15,9 @@ jobs:
       - name: Check out VF3 Naomi analysis tools
         uses: actions/checkout@v4
 
+      - name: Validate analysis script syntax
+        run: python3 -m py_compile tools/analyze_naomi_reference_ports.py
+
       - name: Download and verify private Naomi reference assets
         env:
           ASSETS_TOKEN: ${{ secrets.NAOMI_ASSETS_TOKEN }}
