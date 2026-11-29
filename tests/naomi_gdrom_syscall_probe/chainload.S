@@ -91,14 +91,38 @@ vf3_gd_chainload:
      * and instruction cache lines for the copied executable, then transfer
      * control directly to the retail 1ST_READ entry (not a subroutine call).
      */
-    mov.l .Lentry,r4
-    mov.l .Lexec_bytes,r5
+    /*
+     * The IP.BIN replacement was installed at 0x8C008000 through its
+     * uncached P2 alias. Invalidate both data and instruction cache lines
+     * before executing its standard entry at offset 0x300.
+     */
+    mov.l .Lip_base,r4
+    mov.l .Lip_bytes,r5
     add r4,r5
     mov.l .Lalign_mask,r0
     and r0,r4
     mov.l .Licache_array,r1
     mov.l .Licache_entry_mask,r2
     mov.l .Licache_valid_mask,r3
+.Linvalidate_ip_cache:
+    mov r4,r6
+    ocbi @r6
+    mov r4,r6
+    add #32,r4
+    mov r6,r7
+    and r2,r6
+    cmp/hi r4,r5
+    or r1,r6
+    and r3,r7
+    bt/s .Linvalidate_ip_cache
+    mov.l r7,@r6
+
+    /* Also invalidate the preloaded retail executable in case IP.BIN uses it. */
+    mov.l .Lentry,r4
+    mov.l .Lexec_bytes,r5
+    add r4,r5
+    mov.l .Lalign_mask,r0
+    and r0,r4
 .Linvalidate_exec_cache:
     mov r4,r6
     ocbi @r6
@@ -121,13 +145,14 @@ vf3_gd_chainload:
     nop
     nop
 
-    /* Keep interrupts masked; the retail bootstrap establishes its own VBR. */
+    /* Keep interrupts masked while the Dreamcast IP.BIN bootstrap starts. */
     stc sr,r0
     mov.l .Linterrupt_mask,r1
     or r1,r0
     ldc r0,sr
 
-    mov.l .Lentry,r0
+    /* Execute IP.BIN at its standard entry (loaded at 0x8C008000 + 0x300). */
+    mov.l .Lip_entry,r0
     jmp @r0
     nop
 
@@ -159,6 +184,9 @@ vf3_gd_chainload:
 .Lfpscr:             .long 0x00040001
 .Lsr:                .long 0x400000f0
 .Lentry:             .long 0x8c010000
+.Lip_base:            .long 0x8c008000
+.Lip_bytes:           .long 0x00008000
+.Lip_entry:           .long 0x8c008300
 .Lexec_bytes:        .long 1179648
 .Lalign_mask:        .long 0xffffffe0
 .Licache_array:      .long 0xf0000000
