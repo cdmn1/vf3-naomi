@@ -360,7 +360,7 @@ vf3_gd_chainload:
     /* Recreate the register state produced by the original retail jump. */
     mov.l .Lretail_stage2_mova_pc,r0
     mov.l .Lretail_stage2_entry,r1
-    mov.l .Lretail_stage2_original_offset,r2
+    mov.l .Lretail_stage2_entry,r2
     mov.l .Lretail_stage2_a0000000,r3
     jmp @r1
     nop
