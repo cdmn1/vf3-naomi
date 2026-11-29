@@ -49,10 +49,13 @@ resident high-RAM chainloader:
    its Dreamcast load address, `0x8C010000`.
 3. Invalidates cached lines covering both the IP.BIN boot area and the retail
    executable.
-4. Masks interrupts and transfers control to IP.BIN Bootstrap 1 at
-   `0x8C00B800`. This deliberately skips the BIOS-owned license-screen stage
-   at `0x8C008300`; Bootstrap 1 should continue through Bootstrap 2 and then
-   transfer control to retail `1ST_READ.BIN`.
+4. Masks interrupts and transfers control directly to IP.BIN Bootstrap 2 at
+   `0x8C00E000`. Bootstrap 2 performs its own cache, stack, SR, VBR, and FPSCR
+   setup, then transfers control to retail `1ST_READ.BIN` at `0x8C010000`.
+   Bootstrap 1 is deliberately bypassed: the replacement template's Bootstrap
+   1 includes extra Dreamcast BIOS-vector calls (including `0x8C0000E0`), while
+   this target is running under the NAOMI BIOS and supplies only the GD-ROM
+   service bridge needed by the retail executable.
 
 **Important handoff correction:** the previous chainload builds installed an
 exception-monitor vector at `0x8C00F500` / `0x8C00F800`, which overlaps
