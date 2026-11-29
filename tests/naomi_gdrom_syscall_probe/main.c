@@ -206,7 +206,7 @@ static void draw_screen(void)
     draw_text(32,328,line);
     snprintf(line,sizeof line,"TEST FAD %u  CART OFFSET %08X",(unsigned)TEST_FAD,(unsigned)TEST_OFFSET);
     draw_text(32,364,line);
-    draw_text(32,388,"BOOTSTRAP 2: PRESERVED");
+    draw_text(32,388,"BOOTSTRAP 2: DIRECT ENTRY");
     snprintf(resident_line, sizeof resident_line, "IP.BIN BOOT AREA: %s", ip_boot_area_pass?"PASS":"FAIL");
     draw_text(32,412,resident_line);
     draw_text(32,436,retail_load_pass?"RETAIL 1ST_READ LOAD: PASS":"RETAIL 1ST_READ LOAD: NOT VERIFIED");
