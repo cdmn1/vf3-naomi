@@ -73,19 +73,28 @@ enters Bootstrap 2 directly. Bootstrap 2 independently establishes the
 cache, stack, SR, VBR, and FPSCR state before calling retail `1ST_READ.BIN`.
 
 A successful GitHub build confirms compilation and packaging, not execution.
-The chainload screen now includes assembly-only progress markers so a failure
-can be localized without serial output:
+The chainload screen uses assembly-only markers; no serial connection is
+required. Each marker occupies a separate framebuffer offset:
 
-- Red: resident chainloader entered.
-- White: retail executable copy completed.
-- Yellow: shim copy and Bootstrap 2 entry-pointer patch completed.
-- Cyan: IP.BIN cache invalidation completed.
-- Magenta: retail executable cache invalidation completed.
-- Blue: immediately before jumping to the copied shim.
-- Green: copied shim began executing.
+- Red at offset 0: resident chainloader entered.
+- White at 256: temporary stack pointer installed.
+- Yellow at 320: interrupts masked.
+- Green at 384: first word read from the retail staging buffer.
+- Cyan at 448: first word written to the retail load destination.
+- Magenta at 512: destination read-back matched the source word.
+- Red at 1024: first-word read-back mismatch.
+- White at 640: full 1,179,648-byte retail executable copy completed.
+- Yellow at 576: shim copied and Bootstrap 2 entry pointer patched.
+- Green at 704: Bootstrap 2 reached the retail-entry wrapper.
+- Cyan at 768: IP.BIN cache invalidation completed.
+- Magenta at 832: retail executable cache invalidation completed.
+- White at 896: copied shim began executing.
+- Blue at 960: immediately before jumping to the copied shim.
 
-The green marker is at a separate framebuffer offset; it does not overwrite
-the earlier phase markers.
+The first-word checkpoints use fixed RAM scratch rather than the temporary
+stack, so they do not depend on stack pushes to preserve registers. The full
+copy has a single completion marker; if it is absent after the first-word
+checkpoints pass, the remaining fault is inside the bulk copy itself.
 
 The resident GD-ROM bridge remains in `0x8D000000–0x8D030000` so subsequent
 retail GD-ROM requests can be serviced if startup reaches them. Even a
