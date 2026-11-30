@@ -10,6 +10,10 @@ endif
 BUILD_VERSION ?= dev
 TARGET = vf3_naomi_gdrom_syscall_probe.elf
 ROM = vf3_naomi_gdrom_syscall_probe-$(BUILD_VERSION).bin
+NATIVE_ELF = vf3_naomi_native_bootstrap.elf
+NATIVE_BIN = vf3_naomi_native_bootstrap.bin
+NATIVE_PAYLOAD = vf3_naomi_native_payload.bin
+NATIVE_ROM = vf3_naomi_native_bootstrap-$(BUILD_VERSION).bin
 RENDERER_TARGET = vf3_naomi_exception_renderer_probe.elf
 RENDERER_ROM = vf3_naomi_exception_renderer_probe-$(BUILD_VERSION).bin
 ENTRY_TARGET = vf3_naomi_exception_entry_probe.elf
@@ -25,6 +29,7 @@ VECTOR_ROM = vf3_naomi_exception_vector_probe-$(BUILD_VERSION).bin
 COMMON_OBJS = gdrom_syscall_client.o resident_shim_blob.o syscalls.o
 OBJS = main.o retail_hash.o $(COMMON_OBJS)
 NAOMIBINTOOL ?= $(KOS_BASE)/utils/naomibintool/naomibintool
+native-rom: $(NATIVE_ROM)
 all: $(TARGET) $(RENDERER_TARGET) $(ENTRY_TARGET) $(STACK_TARGET) $(CAPTURE_TARGET) $(STACK_RENDER_TARGET) $(VECTOR_TARGET)
 rom: $(ROM) $(RENDERER_ROM) $(ENTRY_ROM) $(STACK_ROM) $(CAPTURE_ROM) $(STACK_RENDER_ROM) $(VECTOR_ROM)
 $(NAOMIBINTOOL):
@@ -58,7 +63,7 @@ exception_capture_return_probe.o: exception_capture_return_probe.S
 exception_stack_renderer_probe.o: exception_stack_renderer_probe.S
 	kos-cc -c exception_stack_renderer_probe.S -o $@
 
-resident_shim.elf: gdrom_syscall_resident.o chainload.o reference_handoff.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
+resident_shim.elf: gdrom_syscall_resident.o chainload.o reference_handoff.o exception_diag.o native_entry.o native_startup.o native_enter_retail.o $(NATIVE_ELF) $(NATIVE_BIN) $(NATIVE_PAYLOAD) $(NATIVE_ROM) native_bootstrap.map exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
 	$(SH_ELF_LD) -EL -e _vf3_gd_install \
 		--section-start=.vf3_resident_text=0x8D000000 \
 		--section-start=.vf3_resident_rodata=0x8D010000 \
@@ -113,6 +118,25 @@ $(VECTOR_TARGET): exception_vector_probe_main.o $(COMMON_OBJS)
 renderer_probe_main.o: renderer_probe_main.c
 	kos-cc -c renderer_probe_main.c -o $@
 
+
+native_entry.o: native_entry.S
+	kos-cc -c native_entry.S -o $@
+
+native_enter_retail.o: native_enter_retail.S
+	kos-cc -c native_enter_retail.S -o $@
+
+native_startup.o: native_startup.c gdrom_syscall.h vf3_asset_map.h retail_hash.h resident_offsets.h
+	kos-cc -O2 -ffreestanding -fno-builtin -fno-stack-protector -fno-unwind-tables -fno-asynchronous-unwind-tables -fno-common -fno-jump-tables -c native_startup.c -o $@
+
+$(NATIVE_ELF): native_entry.o native_startup.o native_enter_retail.o retail_hash.o syscalls.o native_bootstrap.ld resident_shim.bin resident_offsets.h
+	$(SH_ELF_LD) -EL --no-undefined -T native_bootstrap.ld -Map=native_bootstrap.map -o $@ native_entry.o native_startup.o native_enter_retail.o retail_hash.o syscalls.o
+
+$(NATIVE_BIN): $(NATIVE_ELF)
+	$(SH_ELF_OBJCOPY) -O binary --gap-fill=0 $< $@
+
+$(NATIVE_ROM): $(NATIVE_BIN) resident_shim.bin resident_offsets.h $(NAOMIBINTOOL)
+	python3 ../../tools/build_naomi_native_bootstrap.py --bootstrap $(NATIVE_BIN) --resident resident_shim.bin --header vf3_asset_map.h --naomibintool $(NAOMIBINTOOL) --output $@ --payload-output $(NATIVE_PAYLOAD) --version $(BUILD_VERSION) $(if $(filter 1,$(NATIVE_ALLOW_MAP_BASE_MISMATCH)),--allow-map-base-mismatch,)
+
 retail_hash.o: retail_hash.c retail_hash.h
 	kos-cc -fno-jump-tables -c retail_hash.c -o $@
 
@@ -139,4 +163,4 @@ CFLAGS += -fno-jump-tables
 
 clean:
 	-rm -f $(TARGET) $(ROM) $(RENDERER_TARGET) $(RENDERER_ROM) $(ENTRY_TARGET) $(ENTRY_ROM) $(STACK_TARGET) $(STACK_ROM) $(CAPTURE_TARGET) $(CAPTURE_ROM) $(STACK_RENDER_TARGET) $(STACK_RENDER_ROM) $(VECTOR_TARGET) $(VECTOR_ROM) exception_vector_probe_main.o exception_stack_renderer_probe_main.o exception_capture_return_probe_main.o exception_entry_probe_main.o exception_stack_probe_main.o renderer_probe_main.o $(OBJS) retail_hash.o gdrom_syscall_resident.o chainload.o resident_shim.elf resident_shim.bin resident_offsets.h reference_handoff.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
-.PHONY: all rom clean
+.PHONY: all rom native-rom clean
