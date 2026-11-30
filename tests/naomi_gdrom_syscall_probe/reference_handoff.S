@@ -3,38 +3,33 @@
 
     /*
      * Reference-aligned retail handoff.
-     *
-     * Unlike the legacy path, this code stays in the resident P1 mapping
-     * (0x8Dxxxxxx), masks interrupts BEFORE replacing the KOS stack, and
-     * leaves the retail 1ST_READ.BIN bytes completely untouched.
-     *
-     * The successful Ikaruga/Daytona bootstraps execute their custom startup
-     * from cached P1 RAM, install BIOS services, then enter 1ST_READ with
-     * SR=0x600000F0, VBR=0x8C00F400, FPSCR=0x00040001 and SP=0x8C00F000.
+     * Runs from resident P1 RAM, masks interrupts before replacing the
+     * stack, and enters the original retail 1ST_READ.BIN without patching it.
      */
 
+    /* Load a 32-bit constant using a nearby, branch-skipped literal. */
+    .macro VF3_LOAD32 reg, value
+    mov.l 9f,\\reg
+    bra 8f
+    nop
+    .align 4
+9:  .long \\value
+8:
+    .endm
+
+    /* r12 = framebuffer base, r13 = 0 for 1555 or nonzero for 565. */
     .macro VF3_RAW_MARK offset, color1555, color565
-    mov.l .Lfbreg_addr,r0
-    mov.l @r0,r1
-    mov.l .Lfb_mask,r2
-    and r2,r1
-    mov.l .Lvram_base,r2
-    or r2,r1
-    mov.l .Lfb_cfg_addr,r0
-    mov.l @r0,r3
-    shlr2 r3
-    mov r3,r0
-    and #3,r0
-    tst r0,r0
+    VF3_LOAD32 r6,\\offset
+    mov r12,r1
+    add r6,r1
+    tst r13,r13
     bf 1f
-    mov.l \color1555,r4
+    VF3_LOAD32 r4,\\color1555
     bra 2f
     nop
 1:
-    mov.l \color565,r4
+    VF3_LOAD32 r4,\\color565
 2:
-    mov.l \offset,r6
-    add r6,r1
     mov #32,r5
 3:
     mov.w r4,@r1
@@ -47,30 +42,34 @@
     .type vf3_gd_chainload,@function
 vf3_gd_chainload:
     /* Record entry while the KOS stack is still valid. */
-    mov.l .Ldiag_stage,r0
+    VF3_LOAD32 r0,_vf3_diag_begin
     mov #1,r4
     jsr @r0
     nop
 
-    /* First visible checkpoint: resident handoff code is executing. */
-    mov.l .Lfbreg_addr,r0
-    mov.l @r0,r1
-    mov.l .Lfb_mask,r2
-    and r2,r1
-    mov.l .Lvram_base,r2
-    or r2,r1
-    mov.l .Lfb_cfg_addr,r0
-    mov.l @r0,r3
-    shlr2 r3
-    mov r3,r0
+    /* Cache the framebuffer address and pixel mode once for all markers. */
+    VF3_LOAD32 r0,0xa05f8050
+    mov.l @r0,r12
+    VF3_LOAD32 r2,0x007fffff
+    and r2,r12
+    VF3_LOAD32 r2,0xa5000000
+    or r2,r12
+    VF3_LOAD32 r0,0xa05f8044
+    mov.l @r0,r13
+    shlr2 r13
+    mov r13,r0
     and #3,r0
-    tst r0,r0
+    mov r0,r13
+
+    /* First visible checkpoint: resident handoff code is executing. */
+    mov r12,r1
+    tst r13,r13
     bf .Lred_565
-    mov.l .Lred_1555,r4
+    VF3_LOAD32 r4,0x00007c00
     bra .Lred_color_ready
     nop
 .Lred_565:
-    mov.l .Lred_565_value,r4
+    VF3_LOAD32 r4,0x0000f800
 .Lred_color_ready:
     mov #128,r5
 .Lred_loop:
@@ -81,49 +80,44 @@ vf3_gd_chainload:
 
     /*
      * Match the reference bootstrap ordering: mask interrupts first, then
-     * change stacks. This closes the old window in which a KOS interrupt
-     * could run on the replacement stack.
+     * change stacks. The old path changed SP before masking interrupts.
      */
-    mov.l .Lbootstrap_sr,r0
+    VF3_LOAD32 r0,0x400000f0
     ldc r0,sr
-    VF3_RAW_MARK .Loffset_sr, .Lyellow_1555, .Lyellow_565
-    VF3_RAW_MARK .Loffset_stack, .Lwhite_1555, .Lwhite_565
-
-    /* Temporary bootstrap stack used by the reference startup path. */
-    mov.l .Lbootstrap_stack,r15
-    VF3_RAW_MARK .Loffset_stack_installed, .Lcyan_1555, .Lcyan_565
+    VF3_RAW_MARK 320,0x00007fe0,0x0000ffe0
+    VF3_RAW_MARK 256,0x00007fff,0x0000ffff
+    VF3_LOAD32 r15,0x8c00f400
+    VF3_RAW_MARK 288,0x000003ff,0x000007ff
 
     /* Verify the first staged source word and destination write. */
-    mov.l .Lsource_p2,r0
+    VF3_LOAD32 r0,0xad100000
     mov.l @r0,r3
     mov r3,r11
-    VF3_RAW_MARK .Loffset_source, .Lgreen_1555, .Lgreen_565
+    VF3_RAW_MARK 384,0x000003e0,0x000007e0
 
-    mov.l .Ldest_p2,r1
+    VF3_LOAD32 r1,0xac010000
     mov r11,r3
     mov.l r3,@r1
-    VF3_RAW_MARK .Loffset_write, .Lcyan_1555, .Lcyan_565
+    VF3_RAW_MARK 448,0x000003ff,0x000007ff
 
-    mov.l .Ldest_p2,r1
+    VF3_LOAD32 r1,0xac010000
     mov.l @r1,r4
     cmp/eq r11,r4
     bt .Lcopy_probe_ok
     nop
-    VF3_RAW_MARK .Loffset_fail, .Lred_1555, .Lred_565
 .Lcopy_probe_halt:
     bra .Lcopy_probe_halt
     nop
 .Lcopy_probe_ok:
-    VF3_RAW_MARK .Loffset_readback, .Lmagenta_1555, .Lmagenta_565
+    VF3_RAW_MARK 512,0x00007c1f,0x0000f81f
 
     /*
      * Copy the already DMA- and SHA-verified retail executable to its normal
-     * Dreamcast load address. Both source and destination use uncached P2
-     * aliases; no KOS routine or retail-code patch is involved.
+     * load address. Both source and destination use uncached P2 aliases.
      */
-    mov.l .Lsource_p2,r0
-    mov.l .Ldest_p2,r1
-    mov.l .Lword_count,r2
+    VF3_LOAD32 r0,0xad100000
+    VF3_LOAD32 r1,0xac010000
+    VF3_LOAD32 r2,294912
 .Lcopy_retail:
     mov.l @r0+,r3
     mov.l r3,@r1
@@ -131,19 +125,19 @@ vf3_gd_chainload:
     dt r2
     bf .Lcopy_retail
 
-    VF3_RAW_MARK .Loffset_copy_done, .Lwhite_1555, .Lwhite_565
-    /* Keep the NAOMI-provided VBR/vector area intact; do not copy IP.BIN. */
-    VF3_RAW_MARK .Loffset_vectors_preserved, .Lyellow_1555, .Lyellow_565
+    VF3_RAW_MARK 640,0x00007fff,0x0000ffff
+    /* Do not copy generic IP.BIN over the existing NAOMI VBR/vector area. */
+    VF3_RAW_MARK 576,0x00007fe0,0x0000ffe0
 
     /* Invalidate the copied retail executable's D-cache and I-cache lines. */
-    mov.l .Lentry,r4
-    mov.l .Lexec_bytes,r5
+    VF3_LOAD32 r4,0x8c010000
+    VF3_LOAD32 r5,1179648
     add r4,r5
-    mov.l .Lalign_mask,r0
+    VF3_LOAD32 r0,0xffffffe0
     and r0,r4
-    mov.l .Licache_array,r1
-    mov.l .Licache_entry_mask,r2
-    mov.l .Licache_valid_mask,r3
+    VF3_LOAD32 r1,0xf0000000
+    VF3_LOAD32 r2,0x00001fe0
+    VF3_LOAD32 r3,0xfffffc00
 .Linvalidate_exec_cache:
     mov r4,r6
     ocbi @r6
@@ -156,7 +150,7 @@ vf3_gd_chainload:
     and r3,r7
     bt/s .Linvalidate_exec_cache
     mov.l r7,@r6
-    VF3_RAW_MARK .Loffset_icache_done, .Lcyan_1555, .Lcyan_565
+    VF3_RAW_MARK 768,0x000003ff,0x000007ff
 
     /* Required delay after SH-4 instruction-cache array updates. */
     nop
@@ -167,21 +161,21 @@ vf3_gd_chainload:
     nop
     nop
     nop
-    VF3_RAW_MARK .Loffset_cache_delay_done, .Lmagenta_1555, .Lmagenta_565
-    VF3_RAW_MARK .Loffset_before_entry, .Lblue_1555, .Lblue_565
+    VF3_RAW_MARK 832,0x00007c1f,0x0000f81f
+    VF3_RAW_MARK 960,0x0000001f,0x0000001f
 
     /*
      * Common final CPU state observed in both successful reference ports.
      * The retail first-stage startup remains byte-for-byte original.
      */
-    mov.l .Lentry,r8
-    mov.l .Lfinal_sr,r0
+    VF3_LOAD32 r8,0x8c010000
+    VF3_LOAD32 r0,0x600000f0
     ldc r0,sr
-    mov.l .Lvbr,r0
+    VF3_LOAD32 r0,0x8c00f400
     ldc r0,vbr
-    mov.l .Lfpscr,r0
+    VF3_LOAD32 r0,0x00040001
     lds r0,fpscr
-    mov.l .Lgame_stack,r15
+    VF3_LOAD32 r15,0x8c00f000
     mov #0,r0
     mov #0,r1
     mov #0,r2
@@ -192,53 +186,5 @@ vf3_gd_chainload:
     mov #0,r7
     jmp @r8
     nop
-
-    .align 4
-.Ldiag_stage:              .long _vf3_diag_begin
-.Lfbreg_addr:              .long 0xa05f8050
-.Lfb_cfg_addr:             .long 0xa05f8044
-.Lfb_mask:                 .long 0x007fffff
-.Lvram_base:               .long 0xa5000000
-.Lred_1555:                .long 0x00007c00
-.Lred_565_value:           .long 0x0000f800
-.Lsource_p2:               .long 0xad100000
-.Ldest_p2:                 .long 0xac010000
-.Lword_count:              .long 294912
-.Lbootstrap_sr:             .long 0x400000f0
-.Lbootstrap_stack:          .long 0x8c00f400
-.Lfinal_sr:                 .long 0x600000f0
-.Lvbr:                      .long 0x8c00f400
-.Lfpscr:                    .long 0x00040001
-.Lgame_stack:               .long 0x8c00f000
-.Lentry:                    .long 0x8c010000
-.Lexec_bytes:               .long 1179648
-.Lalign_mask:               .long 0xffffffe0
-.Licache_array:             .long 0xf0000000
-.Licache_entry_mask:        .long 0x00001fe0
-.Licache_valid_mask:        .long 0xfffffc00
-.Loffset_stack:             .long 256
-.Loffset_stack_installed:   .long 288
-.Loffset_sr:                .long 320
-.Loffset_source:            .long 384
-.Loffset_write:             .long 448
-.Loffset_readback:          .long 512
-.Loffset_fail:              .long 1024
-.Loffset_copy_done:         .long 640
-.Loffset_vectors_preserved: .long 576
-.Loffset_icache_done:       .long 768
-.Loffset_cache_delay_done:  .long 832
-.Loffset_before_entry:      .long 960
-.Lyellow_1555:              .long 0x00007fe0
-.Lyellow_565:               .long 0x0000ffe0
-.Lwhite_1555:               .long 0x00007fff
-.Lwhite_565:                .long 0x0000ffff
-.Lcyan_1555:                .long 0x000003ff
-.Lcyan_565:                 .long 0x000007ff
-.Lmagenta_1555:             .long 0x00007c1f
-.Lmagenta_565:              .long 0x0000f81f
-.Lblue_1555:                .long 0x0000001f
-.Lblue_565:                 .long 0x0000001f
-.Lgreen_1555:               .long 0x000003e0
-.Lgreen_565:                .long 0x000007e0
 
     .size vf3_gd_chainload,.-vf3_gd_chainload
