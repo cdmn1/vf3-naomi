@@ -40,6 +40,9 @@ gdrom_syscall_resident.o: gdrom_syscall.c gdrom_syscall.h vf3_asset_map.h
 chainload.o: chainload.S
 	kos-cc -c chainload.S -o $@
 
+reference_handoff.o: reference_handoff.S
+	kos-cc -c reference_handoff.S -o $@
+
 exception_diag.o: exception_diag.c
 	kos-cc -fno-jump-tables -c exception_diag.c -o $@
 
@@ -55,12 +58,12 @@ exception_capture_return_probe.o: exception_capture_return_probe.S
 exception_stack_renderer_probe.o: exception_stack_renderer_probe.S
 	kos-cc -c exception_stack_renderer_probe.S -o $@
 
-resident_shim.elf: gdrom_syscall_resident.o chainload.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
+resident_shim.elf: gdrom_syscall_resident.o chainload.o reference_handoff.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
 	$(SH_ELF_LD) -EL -e _vf3_gd_install \
 		--section-start=.vf3_resident_text=0x8D000000 \
 		--section-start=.vf3_resident_rodata=0x8D010000 \
 		--section-start=.vf3_resident_data=0x8D020000 \
-		-o $@ gdrom_syscall_resident.o chainload.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
+		-o $@ gdrom_syscall_resident.o chainload.o reference_handoff.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
 
 resident_shim.bin: resident_shim.elf
 	$(SH_ELF_OBJCOPY) -O binary --gap-fill=0x00 \
@@ -132,5 +135,5 @@ include $(KOS_BASE)/Makefile.rules
 CFLAGS += -fno-jump-tables
 
 clean:
-	-rm -f $(TARGET) $(ROM) $(RENDERER_TARGET) $(RENDERER_ROM) $(ENTRY_TARGET) $(ENTRY_ROM) $(STACK_TARGET) $(STACK_ROM) $(CAPTURE_TARGET) $(CAPTURE_ROM) $(STACK_RENDER_TARGET) $(STACK_RENDER_ROM) $(VECTOR_TARGET) $(VECTOR_ROM) exception_vector_probe_main.o exception_stack_renderer_probe_main.o exception_capture_return_probe_main.o exception_entry_probe_main.o exception_stack_probe_main.o renderer_probe_main.o $(OBJS) gdrom_syscall_resident.o chainload.o resident_shim.elf resident_shim.bin resident_offsets.h exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
+	-rm -f $(TARGET) $(ROM) $(RENDERER_TARGET) $(RENDERER_ROM) $(ENTRY_TARGET) $(ENTRY_ROM) $(STACK_TARGET) $(STACK_ROM) $(CAPTURE_TARGET) $(CAPTURE_ROM) $(STACK_RENDER_TARGET) $(STACK_RENDER_ROM) $(VECTOR_TARGET) $(VECTOR_ROM) exception_vector_probe_main.o exception_stack_renderer_probe_main.o exception_capture_return_probe_main.o exception_entry_probe_main.o exception_stack_probe_main.o renderer_probe_main.o $(OBJS) gdrom_syscall_resident.o chainload.o resident_shim.elf resident_shim.bin resident_offsets.h reference_handoff.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
 .PHONY: all rom clean
