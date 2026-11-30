@@ -66,6 +66,73 @@ Not portable without further VF3-specific evidence:
 
 VF3 uses a packed NetDIMM asset image and the existing GD-ROM syscall/Holly DMA bridge. Its asset transport must remain VF3-specific.
 
+
+## Reuse inventory: existing working components
+
+The native VF3 bootstrap should reuse these existing project components rather
+than reimplementing them:
+
+| Existing component | Reuse in the native bootstrap |
+|---|---|
+| `tests/naomi_gdrom_syscall_probe/gdrom_syscall.c` | Keep the resident GD-ROM/NetDIMM service implementation. It already translates FAD ranges through the VF3 asset map, splits transfers into bounded Holly DMA chunks, validates destination RAM, tracks completion, and implements the BIOS-facing GD-ROM calls. It is freestanding apart from its three diagnostic/font hooks. |
+| `tests/naomi_gdrom_syscall_probe/syscalls.S` | Reuse the SH-4 BIOS-vector call wrappers for BC service operations. |
+| `tests/naomi_gdrom_syscall_probe/exception_diag.c` and its assembly helpers | Reuse the resident diagnostic renderer/exception monitor where it is useful; do not make successful boot depend on serial output. |
+| `tests/naomi_gdrom_syscall_probe/gdrom_syscall_client.c` | Reuse its proven resident-blob placement convention: write through the P2 alias at `0xAD000000`, then invalidate the corresponding P1 D-cache and I-cache ranges. The native bootstrap needs a freestanding copy of this small operation, not the KOS client wrapper itself. |
+| `tools/generate_resident_offsets.py` | Reuse symbol-derived resident function addresses; do not hardcode offsets that can change when the shim is rebuilt. |
+| `tools/generate_vf3_asset_map_header.py`, `tools/pack_vf3_assets.py`, and `tools/append_vf3_assets_to_naomi_rom.py` | Keep the existing 411-entry FAD map and retail asset packing format unchanged. |
+| `tests/naomi_gdrom_syscall_probe/RETAIL_LOADCHECK_README.md` and the existing load/hash checks | Preserve the verified 1ST_READ.BIN FAD/sector/size/hash contract. |
+
+The retail executable is already identified by the existing map as FAD
+548574, 576 sectors, 1,179,648 bytes. The native bootstrap should continue
+loading it to safe staging RAM, verify the expected bytes, copy it to
+`0x8C010000`, invalidate its instruction/data cache range, and only then
+perform the retail handoff. This avoids changing the working transport path
+while replacing only the failed KOS-first-stage architecture.
+
+## Reference behaviour to reimplement, not transplant
+
+The reference images establish a repeatable descriptor contract. KOS
+`naomibintool` already knows the NAOMI header structure and can package a
+raw payload at load address `0x0C020000` with entry `0x0C028000`; its
+header writes the normal and test descriptors together. Use that tool rather
+than maintaining a second hand-written header serializer.
+
+The new payload should follow the reference entry sequence:
+
+1. Start at `0x0C028000`.
+2. Mask interrupts with `SR=0x400000F0`.
+3. Copy the entry/bootstrap image to `0x8C001000`.
+4. Copy the 0x8000-byte descriptor-loaded prefix to `0x8C008000`.
+5. Establish the temporary stack at `0x8C00F400`.
+6. Enter the copied startup code, which installs the VF3 BIOS/GD-ROM vectors,
+   loads the resident bridge and original retail executable, and performs the
+   final register-state handoff.
+
+The following hardware sequences are byte-for-byte equivalent in the
+Ikaruga and Daytona disassemblies and are candidates for a small, independent
+VF3 implementation:
+
+- G1 DMA setup: write 0 to `0xFFA00020`, `0x1201` to
+  `0xFFA0002C`, and `0x8201` to `0xFFA00040`; poll the final register
+  for `0x8201` with the reference's bounded wait.
+- Board handshake: write `0x6155405F` to `0xA05F6C8C`, zero to
+  `0xA05F6C10`, `0xC3500000` to `0xA05F6C80`, then 1 to
+  `0xA05F6C14`; poll bit 0 of `0xA05F6C18` with a bounded wait.
+- Final retail CPU state: `SR=0x600000F0`, `VBR=0x8C00F400`,
+  `FPSCR=0x00040001`, `SP=0x8C00F000`, and `r0-r7=0`.
+
+These sequences are supported by both references, but their use in VF3 still
+requires integration validation. The surrounding startup contains additional
+game-specific work; it must not be reduced to only these three sequences.
+
+Do not reuse the reference games' cart PIO transfer functions, their
+`A070` payload transfer to `0xFEF10000`, or their game-specific register
+tables as VF3 code. VF3 has its own NetDIMM asset map and already-tested GD-DMA
+transport. Likewise, do not use the KOS application as the descriptor's
+first-stage runtime: KOS remains useful as the build toolchain and as a source
+of tested components, but v293 demonstrated that a KOS-first-stage
+chainloader is not the reference architecture.
+
 ## v293 result and next implementation
 
 v293 used a P1-resident handoff and matched the references' final CPU state,
