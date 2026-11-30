@@ -48,23 +48,42 @@ compilation and packaging, not execution.
 
 ## Reference-style NAOMI handoff
 
-The previous v261 path copied a shim into IP.BIN padding and entered Dreamcast
-Bootstrap 2. That path repeatedly stopped at the red screen. The current path
-uses the CPU entry state observed in both successful reference ports
-(Ikaruga and Daytona):
+The v293 handoff is a first reference-aligned revision. It keeps KOS as the
+proven first-stage loader and asset staging environment, but replaces the
+legacy P2 chainloader with a P1-resident handoff modelled on the successful
+Ikaruga and Daytona startup sequence.
 
-- No Dreamcast IP template is copied over `0x8C008000-0x8C010000`.
-  The reference handoff sets `VBR=0x8C00F400`; the Naomi-provided exception
-  and interrupt vectors in that region must remain intact. The pinned generic
-  Dreamcast template is zero-filled at vector slots `0x8C00F500`, `0x8C00F800`
-  and `0x8C00FA00`, so the previous copy would destroy them.
-- Dreamcast Bootstrap 1 and Bootstrap 2 are bypassed; neither is needed for
-  this direct retail handoff.
-- The verified 1,179,648-byte retail executable is copied from staging RAM
-  `0xAD100000` to its normal load address `0x8C010000`.
-- Cache lines covering the retail executable are invalidated after its
-  source and relocated-entry literals are patched.
-- BIOS services are installed before handoff:
+Reference-image analysis confirmed that both use a NAOMI descriptor with
+source `0x1000`, destination `0x0C020000`, and entry `0x0C028000`.
+Their entry stubs set `SR=0x400000F0` before their startup work, then run
+custom startup code from P1 RAM. Both ultimately enter the original retail
+executable with `SR=0x600000F0`, `VBR=0x8C00F400`,
+`FPSCR=0x00040001`, and `SP=0x8C00F000`.
+
+The reference images also copy a 0x8000-byte prefix to
+`0x8C008000`. Analysis shows that prefix contains only 256 non-zero bytes
+and its VBR-relative exception/IRQ slots are zero in both images. It is not
+a populated exception-vector table. Their full custom startup sequence is
+responsible for establishing the runtime before game entry. VF3 does not
+copy a generic Dreamcast IP prefix as a partial step; this KOS-stage path
+keeps the existing NAOMI vector area intact until VF3's own startup code
+initializes its vectors.
+
+The active VF3 handoff now:
+
+- executes from the resident P1 mapping at `0x8D000000`; it does not jump
+  into the resident P2 alias
+- sets `SR=0x400000F0` to mask interrupts **before** replacing the KOS stack
+- installs the reference temporary stack at `0x8C00F400`
+- copies the verified 1,179,648-byte retail executable from staging RAM
+  `0xAD100000` to `0x8C010000`
+- does not patch the retail executable's first-stage or second-stage
+  literals/call targets; `1ST_READ.BIN` is entered unmodified
+- invalidates the retail executable's data and instruction cache lines
+- sets the common final SH-4 state and jumps directly to
+  `1ST_READ.BIN` at `0x8C010000`
+
+BIOS services are installed before handoff:
   - **B0:** synthetic eight-byte system ID, matching the working Ikaruga
     reference strategy. The optional icon selector returns unsupported.
   - **B4:** Naomi ROM-font pointer `0xA0100020`; lock/unlock selectors are
@@ -73,10 +92,11 @@ uses the CPU entry state observed in both successful reference ports
     writes, and erase operations.
   - **BC/C0:** resident GD-ROM-to-NetDIMM Holly DMA bridge.
   - **E0:** fatal system-error trap.
-- The final SH-4 state is set to `SR=0x600000F0`,
-  `VBR=0x8C00F400`, `FPSCR=0x00040001`, and `SP=0x8C00F000`.
-  Registers `r0-r7` are cleared, then execution jumps directly to
-  `1ST_READ.BIN` at `0x8C010000`.
+
+This is not yet a standalone descriptor-loaded VF3 bootstrap. A separate
+`0x0C020000` VF3 bootstrap would require porting the remaining shared startup
+requirements without transplanting Ikaruga/Daytona-specific cart-transfer
+code. That work remains separate from this first P1 handoff change.
 
 **FlashROM limitation:** B8 storage is currently a session-local RAM
 emulation. VF3 can read, write, and erase it during the session, but saved
@@ -88,21 +108,19 @@ not the cabinet's unique ID.
 The chainloader uses assembly-only markers; no serial connection is required.
 Each marker occupies a separate framebuffer offset:
 
-- Red at offset 0: resident chainloader entered.
+- Red at offset 0: resident P1 handoff entered.
+- Yellow at 320: interrupts masked with the reference startup SR.
 - White at 256: immediately before replacing the KOS stack.
-- Cyan at 288: reference startup stack installed successfully.
-- Yellow at 320: interrupts masked.
+- Cyan at 288: temporary reference stack at `0x8C00F400` installed.
 - Green at 384: first word read from retail staging RAM.
 - Cyan at 448: first word written to the retail load destination.
 - Magenta at 512: destination read-back matched the source word.
-- Red at 1024: first-word read-back mismatch.
 - White at 640: full 1,179,648-byte retail executable copy completed.
-- Yellow at 576: Naomi VBR/vector area is left untouched; retail executable
-  cache invalidation follows.
+- Yellow at 576: NAOMI VBR/vector area left untouched.
 - Cyan at 768: retail executable cache invalidation completed.
 - Magenta at 832: cache-array instruction-fetch delay completed.
-- Blue at 960: immediately before the custom CPU state is installed and
-  control is transferred directly to retail `1ST_READ.BIN`.
+- Blue at 960: immediately before installing the final CPU state and
+  transferring directly to unmodified retail `1ST_READ.BIN`.
 
 The resident image now spans the 128 KiB FlashROM backing store in addition to
 its code and diagnostic data. The GD-ROM bridge and FlashROM state remain in
