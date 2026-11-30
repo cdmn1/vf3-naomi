@@ -61,6 +61,17 @@ def build(bootstrap: Path, resident: Path, header: Path, resident_offsets: Path,
         "-s", f"0x{ENTRY_ADDRESS:08x}",
     ], check=True)
 
+    # KOS naomibintool currently has a bug in its -b file:addr parser:
+    # it NUL-terminates the address at ':' and then calls strtoul() on that
+    # NUL byte, leaving ram_offset zero. Keep naomibintool responsible for
+    # the standard header/descriptors, then correct the two duplicated
+    # RAM-load fields here.
+    with output.open("r+b") as fp:
+        fp.seek(0x364)
+        fp.write(struct.pack("<I", LOAD_ADDRESS))
+        fp.seek(0x3C4)
+        fp.write(struct.pack("<I", LOAD_ADDRESS))
+
     image = output.read_bytes()
     expected_size = HEADER_BYTES + len(payload)
     if len(image) != expected_size:
