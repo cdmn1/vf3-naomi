@@ -11,7 +11,6 @@
 #define RETAIL_STAGE_P1    0x8d100000u
 #define RETAIL_STAGE_P2    0xad100000u
 #define RETAIL_DEST_P1     0x8c010000u
-#define RETAIL_DEST_P2     0xac010000u
 #define POLL_LIMIT         0x000f4240u
 
 typedef uint32_t (*resident_fn0)(void);
@@ -137,12 +136,11 @@ static int load_and_verify_retail(void)
     return vf3_retail_hash_matches((const uint8_t *)(uintptr_t)RETAIL_STAGE_P2);
 }
 
+extern void vf3_native_copy_retail(void);
+
 static void copy_retail_to_entry(void)
 {
-    const volatile uint32_t *src = (const volatile uint32_t *)(uintptr_t)RETAIL_STAGE_P2;
-    volatile uint32_t *dst = (volatile uint32_t *)(uintptr_t)RETAIL_DEST_P2;
-    for (uint32_t i = 0; i < (VF3_RETAIL_EXEC_BYTES / 4u); ++i)
-        dst[i] = src[i];
+    vf3_native_copy_retail();
     invalidate_code(RETAIL_DEST_P1, VF3_RETAIL_EXEC_BYTES);
 }
 
