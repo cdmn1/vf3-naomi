@@ -176,7 +176,7 @@ void native_start(void)
     note(0x41u, REG32(0xa0702800u), 0u);
 
     if (!load_and_verify_retail())
-        stop_with_error(0x50u, 0x1streadu);
+        stop_with_error(0x50u, 0x1a570001u);
     note(0x51u, VF3_RETAIL_EXEC_BYTES, VF3_ASSET_TEST_FAD);
 
     copy_retail_to_entry();
