@@ -60,9 +60,13 @@ Portable architectural lessons:
 
 Not portable without further VF3-specific evidence:
 
-- Ikaruga's or Daytona's game-specific `A070` register programming
+- the game-specific data tables and memory initialization destinations
 - their transfer of a cartridge payload from `0xAD100000` to `0xFEF10000`
-- their different memory initialization routines and game-specific hardware setup
+- the reference games' cart PIO routines and game-specific transfer payloads
+
+The common `A070` cart-controller register sequence is present in both
+references and is now reimplemented in the native VF3 bootstrap; it is
+distinguished below from those game-specific routines.
 
 VF3 uses a packed NetDIMM asset image and the existing GD-ROM syscall/Holly DMA bridge. Its asset transport must remain VF3-specific.
 
@@ -117,47 +121,64 @@ VF3 implementation:
   for `0x8201` with the reference's bounded wait.
 - Board handshake: write `0x6155405F` to `0xA05F6C8C`, zero to
   `0xA05F6C10`, `0xC3500000` to `0xA05F6C80`, then 1 to
-  `0xA05F6C14`; poll bit 0 of `0xA05F6C18` with a bounded wait.
+  `0xA05F6C14`; wait until bit 0 of `0xA05F6C18` clears, with a bounded wait.
+- Common cart-controller setup: clear `0xA05F7414`, write `0x4000` to
+  `0xA05F6900`, set bit 0 at `0xA0702C00`, write `0x8000` to 64
+  `0xA0700000 + n*0x80` locations, initialize `0xA070289C`,
+  `0xA07028A4`, `0xA07028B4`, and `0xA07028BC`, wait for bits
+  `0x11` at `0xA05F688C` to clear, then write `0x20F` to
+  `0xA0702800`.
 - Final retail CPU state: `SR=0x600000F0`, `VBR=0x8C00F400`,
   `FPSCR=0x00040001`, `SP=0x8C00F000`, and `r0-r7=0`.
 
-These sequences are supported by both references, but their use in VF3 still
-requires integration validation. The surrounding startup contains additional
-game-specific work; it must not be reduced to only these three sequences.
+These common register sequences are implemented in
+`tests/naomi_gdrom_syscall_probe/native_startup.c`. The two handshake waits
+are bounded in the VF3 version. The surrounding startup still contains
+game-specific data tables and transfer work; those are not transplanted.
 
 Do not reuse the reference games' cart PIO transfer functions, their
 `A070` payload transfer to `0xFEF10000`, or their game-specific register
 tables as VF3 code. VF3 has its own NetDIMM asset map and already-tested GD-DMA
-transport. Likewise, do not use the KOS application as the descriptor's
-first-stage runtime: KOS remains useful as the build toolchain and as a source
-of tested components, but v293 demonstrated that a KOS-first-stage
-chainloader is not the reference architecture.
+transport. KOS remains the build toolchain, but is no longer the descriptor's
+first-stage runtime.
 
-## v293 result and next implementation
+## Native bootstrap implementation
 
-v293 used a P1-resident handoff and matched the references' final CPU state,
-but it still entered through the KOS application. It did not perform the
-reference descriptor-loaded entry stub, did not copy the 0x8000-byte prefix,
-and did not run the custom startup routine before entering VF3. The user
-reported the same red screen as v287.
+The standalone implementation now lives alongside the proven VF3 resident
+bridge:
 
-The v293 attempt also preserved the VBR region, based on the earlier
-incorrect assumption that the references relied on NAOMI-provided vectors.
-The actual reference images overwrite that region with the copied prefix.
-This must be corrected in the next architecture.
+- `native_entry.S`: descriptor entry stub, protected interrupt state, code
+  relocation to `0x8C001000`, 0x8000-byte prefix copy to `0x8C008000`, and
+  temporary stack setup.
+- `native_startup.c`: freestanding VF3 startup, shared reference hardware
+  initialization, resident bridge placement, retail FAD DMA read, SHA-256
+  verification, and copy to the original retail entry address.
+- `native_enter_retail.S`: final CPU-state handoff matching both references.
+- `native_bootstrap.ld`: constrains the copied code to the available
+  `0x7000)-byte window and rejects BSS that would need an uninitialized
+  runtime.
+- `tools/build_naomi_native_bootstrap.py`: builds the descriptor-loaded
+  payload and verifies both duplicated descriptors, entry points, payload
+  bytes, and resident image placement.
+- `retail_hash.c`: the same SHA-256 verifier used by the earlier KOS
+  load-check probe, now shared with the native bootstrap.
 
-The next implementation is therefore a standalone descriptor-loaded VF3
-bootstrap. It must:
+The descriptor payload places the 0x8000-byte prefix first, the bootstrap at
+payload offset 0x8000, and the existing resident bridge at payload offset
+0x10000 (source address `0x0C030000`). The bridge is copied to its existing
+reserved P2 destination at `0xAD000000`; its FAD table remains the generated
+411-entry VF3 map. The original `1ST_READ.BIN` is read from FAD 548574 for
+576 sectors into `0x8D100000`, hash-checked, copied unchanged to
+`0x8C010000`, and cache-invalidated before entry.
 
-1. use a NAOMI descriptor at `0x360`/`0x3C0` with source `0x1000`,
-   destination `0x0C020000`, and entry `0x0C028000`
-2. copy its own startup code to `0x8C001000` and a deliberate prefix to
-   `0x8C008000`
-3. establish a bare-metal VF3 startup environment, including the BIOS
-   vectors and required NAOMI board initialization
-4. install/load the VF3-specific GD-ROM/NetDIMM bridge and asset map
-5. load the original retail `1ST_READ.BIN` and enter it with the verified
-   final CPU state
+The CI build is two-pass: it first measures the native base image, then
+rebuilds the resident map with the exact sector-aligned append offset for that
+native image and asserts that the ROM length is unchanged. The resulting
+native base package contains no commercial game assets; the existing local
+PowerShell asset packer selects it automatically and appends the user's local
+VF3 files.
 
-The reference transfer from `0xAD100000` to `0xFEF10000` is
-game-specific and must not be transplanted into VF3 without evidence.
+This is an implementation, not a boot-success claim. CI must still compile
+and validate the native ROM before a test image is offered, and the exact
+combined image must then be tested in Flycast. The repeated v287/v293 red
+screen is not treated as evidence that any particular bootstrap stage ran.
