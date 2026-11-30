@@ -89,7 +89,8 @@ The chainloader uses assembly-only markers; no serial connection is required.
 Each marker occupies a separate framebuffer offset:
 
 - Red at offset 0: resident chainloader entered.
-- White at 256: reference startup stack installed.
+- White at 256: immediately before replacing the KOS stack.
+- Cyan at 288: reference startup stack installed successfully.
 - Yellow at 320: interrupts masked.
 - Green at 384: first word read from retail staging RAM.
 - Cyan at 448: first word written to the retail load destination.
