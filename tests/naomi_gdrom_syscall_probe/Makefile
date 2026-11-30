@@ -135,7 +135,7 @@ $(NATIVE_BIN): $(NATIVE_ELF)
 	$(SH_ELF_OBJCOPY) -O binary --gap-fill=0 $< $@
 
 $(NATIVE_ROM): $(NATIVE_BIN) resident_shim.bin resident_offsets.h $(NAOMIBINTOOL)
-	python3 ../../tools/build_naomi_native_bootstrap.py --bootstrap $(NATIVE_BIN) --resident resident_shim.bin --header vf3_asset_map.h --naomibintool $(NAOMIBINTOOL) --output $@ --payload-output $(NATIVE_PAYLOAD) --version $(BUILD_VERSION) $(if $(filter 1,$(NATIVE_ALLOW_MAP_BASE_MISMATCH)),--allow-map-base-mismatch,)
+	python3 ../../tools/build_naomi_native_bootstrap.py --bootstrap $(NATIVE_BIN) --resident resident_shim.bin --header vf3_asset_map.h --resident-offsets resident_offsets.h --naomibintool $(NAOMIBINTOOL) --output $@ --payload-output $(NATIVE_PAYLOAD) --version $(BUILD_VERSION) $(if $(filter 1,$(NATIVE_ALLOW_MAP_BASE_MISMATCH)),--allow-map-base-mismatch,)
 
 retail_hash.o: retail_hash.c retail_hash.h
 	kos-cc -fno-jump-tables -c retail_hash.c -o $@
