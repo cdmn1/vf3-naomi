@@ -246,6 +246,98 @@ def inspect(path: pathlib.Path, label: str, outdir: pathlib.Path) -> tuple[str, 
     out.write_text("\n".join(report), encoding="utf-8")
     return label, size, digest
 
+def compare_bootstrap_templates(ikaruga_path: pathlib.Path, daytona_path: pathlib.Path, outdir: pathlib.Path) -> None:
+    """
+    Compare the 0x8000-byte descriptor prefix that each reference entry stub
+    copies to 0x8C008000. Report hashes and structure only; never publish the
+    commercial/reference bytes themselves.
+    """
+    cases = [("Ikaruga", ikaruga_path), ("Daytona USA 2001", daytona_path)]
+    blocks: dict[str, bytes] = {}
+    metadata: dict[str, tuple[int, int, int, int]] = {}
+    for label, path in cases:
+        data = path.read_bytes()
+        if len(data) < 0x500:
+            raise SystemExit(f"{label}: image is shorter than the Naomi header")
+        src, dst, length = struct.unpack_from("<III", data, 0x360)
+        entry = struct.unpack_from("<I", data, 0x420)[0]
+        if not length or src + 0x8000 > len(data):
+            raise SystemExit(f"{label}: descriptor does not contain the 0x8000-byte copied prefix")
+        if entry != dst + 0x8000:
+            raise SystemExit(f"{label}: unexpected entry offset; expected descriptor entry at +0x8000")
+        blocks[label] = data[src:src + 0x8000]
+        metadata[label] = (src, dst, length, entry)
+
+    a, b = blocks["Ikaruga"], blocks["Daytona USA 2001"]
+    changed = [i for i, (x, y) in enumerate(zip(a, b)) if x != y]
+    spans: list[tuple[int, int]] = []
+    for pos in changed:
+        if not spans or pos > spans[-1][1]:
+            spans.append((pos, pos + 1))
+        else:
+            spans[-1] = (spans[-1][0], pos + 1)
+
+    lines = [
+        "# Reference copied-prefix comparison",
+        "",
+        "This report compares the first 0x8000 bytes loaded by each NAOMI",
+        "descriptor. Each reference entry stub copies this block to",
+        "0x8C008000 before entering its copied bootstrap at 0x8C001000.",
+        "Only hashes, offsets and byte-difference statistics are published;",
+        "the reference bytes are not included.",
+        "",
+    ]
+    for label, _ in cases:
+        src, dst, length, entry = metadata[label]
+        block = blocks[label]
+        lines.extend([
+            f"## {label}",
+            "",
+            f"- Descriptor source offset: 0x{src:08X}",
+            f"- Load destination: 0x{dst:08X}",
+            f"- Descriptor length: 0x{length:08X}",
+            f"- Entry point: 0x{entry:08X} (load offset +0x8000)",
+            f"- Copied-prefix bytes: {len(block):,}",
+            f"- Copied-prefix SHA-256: {hashlib.sha256(block).hexdigest()}",
+            f"- Non-zero bytes: {sum(x != 0 for x in block):,}",
+            f"- Distinct byte values: {len(set(block))}",
+            "",
+        ])
+    lines.extend([
+        "## Direct comparison",
+        "",
+        "- Byte-identical: " + ("yes" if not changed else "no"),
+        f"- Differing bytes: {len(changed):,} / 32,768",
+        f"- Contiguous differing spans: {len(spans):,}",
+        "",
+        "First differing spans (offsets relative to the copied prefix):",
+        "",
+    ])
+    for start, end in spans[:100]:
+        lines.append(f"- 0x{start:04X}..0x{end - 1:04X} ({end - start} bytes)")
+    if len(spans) > 100:
+        lines.append(f"- … {len(spans) - 100} additional spans omitted.")
+    lines.extend([
+        "",
+        "## Vector-region samples",
+        "",
+        "The copied block lands at 0x8C008000. The samples below inspect",
+        "the area corresponding to 0x8C00F400..0x8C00FFFF, including",
+        "the VBR-relative vector slots used by the earlier VF3 handoff.",
+        "Values are raw little-endian 32-bit words, not interpreted handlers.",
+        "",
+    ])
+    for label, _ in cases:
+        block = blocks[label]
+        lines.extend([f"### {label}", ""])
+        for absolute in (0x8C00F400, 0x8C00F500, 0x8C00F800, 0x8C00FA00):
+            off = absolute - 0x8C008000
+            words = struct.unpack_from("<8I", block, off)
+            lines.append(f"- 0x{absolute:08X}: " + " ".join(f"{w:08X}" for w in words))
+        lines.append("")
+    (outdir / "COPIED_PREFIX_COMPARISON.md").write_text("\n".join(lines), encoding="utf-8")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ikaruga", required=True, type=pathlib.Path)
@@ -253,6 +345,7 @@ def main() -> None:
     ap.add_argument("--out", required=True, type=pathlib.Path)
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
+    compare_bootstrap_templates(args.ikaruga, args.daytona, args.out)
     results = [
         inspect(args.ikaruga, "Ikaruga Dreamcast-to-Naomi reference", args.out),
         inspect(args.daytona, "Daytona USA 2001 homebrew-to-Naomi reference", args.out),
