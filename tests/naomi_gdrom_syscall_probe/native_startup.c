@@ -63,7 +63,7 @@ static void copy_resident_image(void)
 static int init_reference_g1_dma(void)
 {
     REG32(0xffa00020u) = 0u;
-    REG32(0xffa0002cu) = 0x1201u;
+    REG16(0xffa0002cu) = 0x1201u;
     REG32(0xffa00040u) = 0x8201u;
     for (uint32_t i = 0; i < POLL_LIMIT; ++i)
         if (REG32(0xffa00040u) == 0x8201u)
