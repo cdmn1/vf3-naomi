@@ -17,6 +17,65 @@ typedef uint32_t (*resident_fn0)(void);
 typedef void (*resident_fn1_void)(uint32_t);
 typedef void (*resident_note_fn)(uint32_t,uint32_t,uint32_t,uint32_t);
 
+/* Bare-metal equivalent of KOS vid_set_mode(DM_640x480_VGA, PM_RGB565).
+   A descriptor-loaded NAOMI program does not inherit KOS's video setup. */
+#define PVR_FB_CFG_1      0xa05f8044u
+#define PVR_FB_CFG_2      0xa05f8048u
+#define PVR_RENDER_MODULO 0xa05f804cu
+#define PVR_FB_ADDR       0xa05f8050u
+#define PVR_FB_SIZE       0xa05f805cu
+#define PVR_VPOS_IRQ      0xa05f80ccu
+#define PVR_IL_CFG        0xa05f80d0u
+#define PVR_BORDER_X      0xa05f80d4u
+#define PVR_SCAN_CLK      0xa05f80d8u
+#define PVR_BORDER_Y      0xa05f80dcu
+#define PVR_VIDEO_CFG     0xa05f80e8u
+#define PVR_BITMAP_X      0xa05f80ecu
+#define PVR_BITMAP_Y      0xa05f80f0u
+#define PVR_BORDER_COLOR  0xa05f8040u
+#define PVR_VRAM_32       0xa5000000u
+
+static void init_naomi_video(void)
+{
+    /* Match KOS's VGA 640x480 / RGB565 mode table and register order. */
+    REG32(PVR_VIDEO_CFG) |= 8u;
+    REG32(PVR_FB_CFG_1) &= ~1u;
+    REG32(PVR_BORDER_COLOR) = 0u;
+
+    REG32(PVR_FB_CFG_1) = 0x00800004u;
+    REG32(PVR_FB_CFG_2) = 9u;
+    REG32(PVR_RENDER_MODULO) = 160u;
+    REG32(PVR_FB_SIZE) = 0x00177d3fu;
+    REG32(PVR_VPOS_IRQ) = 0x00150208u;
+    REG32(PVR_IL_CFG) = 0x00000100u;
+    REG32(PVR_BORDER_X) = 0x007e0345u;
+    REG32(PVR_SCAN_CLK) = 0x020c0359u;
+    REG32(PVR_BORDER_Y) = 0x00240104u;
+    REG32(PVR_VIDEO_CFG) &= ~0x00000100u;
+    REG32(PVR_BITMAP_X) = 172u;
+    REG32(PVR_BITMAP_Y) = 0x00280028u;
+    REG32(PVR_FB_ADDR) = 0u;
+
+    /* NAOMI is treated as VGA by KOS's vid_check_cable(). */
+    REG32(0xa0702c00u) &= 0xfffffcffu;
+
+    REG32(PVR_VIDEO_CFG) &= ~8u;
+    REG32(PVR_FB_CFG_1) |= 1u;
+}
+
+static void draw_boot_checkpoint(void)
+{
+    volatile uint16_t *fb = (volatile uint16_t *)(uintptr_t)PVR_VRAM_32;
+    for (uint32_t i = 0; i < 640u * 480u; ++i)
+        fb[i] = 0x001fu;
+    for (uint32_t y = 16u; y < 64u; ++y)
+        for (uint32_t x = 16u; x < 112u; ++x)
+            fb[y * 640u + x] = 0xffffu;
+    for (uint32_t y = 80u; y < 128u; ++y)
+        for (uint32_t x = 16u; x < 112u; ++x)
+            fb[y * 640u + x] = 0x07e0u;
+}
+
 static void delay_short(void)
 {
     volatile uint32_t n;
@@ -152,6 +211,12 @@ void native_start(void)
     /* Match the descriptor-loaded reference startup's protected execution
        state and its 0x8C00F400 temporary stack. */
     __asm__ volatile("ldc %0,vbr" : : "r"(0x8c00f400u) : "memory");
+
+    /* Establish the video mode before any resident diagnostic tries to use
+       framebuffer MMIO. The blue/white/green marker is deliberately drawn
+       before copying or calling the resident bridge. */
+    init_naomi_video();
+    draw_boot_checkpoint();
 
     copy_resident_image();
     ((resident_fn0)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_INSTALL_EXCEPTION_MONITOR)();
