@@ -27,13 +27,13 @@
     and #3,r0
     tst r0,r0
     bf 1f
-    mov.l \\color1555,r4
+    mov.l \color1555,r4
     bra 2f
     nop
 1:
-    mov.l \\color565,r4
+    mov.l \color565,r4
 2:
-    mov.l \\offset,r6
+    mov.l \offset,r6
     add r6,r1
     mov #32,r5
 3:
