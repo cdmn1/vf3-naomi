@@ -63,7 +63,7 @@ exception_capture_return_probe.o: exception_capture_return_probe.S
 exception_stack_renderer_probe.o: exception_stack_renderer_probe.S
 	kos-cc -c exception_stack_renderer_probe.S -o $@
 
-resident_shim.elf: gdrom_syscall_resident.o chainload.o reference_handoff.o exception_diag.o native_entry.o native_startup.o native_enter_retail.o $(NATIVE_ELF) $(NATIVE_BIN) $(NATIVE_PAYLOAD) $(NATIVE_ROM) native_bootstrap.map exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
+resident_shim.elf: gdrom_syscall_resident.o chainload.o reference_handoff.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
 	$(SH_ELF_LD) -EL -e _vf3_gd_install \
 		--section-start=.vf3_resident_text=0x8D000000 \
 		--section-start=.vf3_resident_rodata=0x8D010000 \
@@ -162,5 +162,5 @@ include $(KOS_BASE)/Makefile.rules
 CFLAGS += -fno-jump-tables
 
 clean:
-	-rm -f $(TARGET) $(ROM) $(RENDERER_TARGET) $(RENDERER_ROM) $(ENTRY_TARGET) $(ENTRY_ROM) $(STACK_TARGET) $(STACK_ROM) $(CAPTURE_TARGET) $(CAPTURE_ROM) $(STACK_RENDER_TARGET) $(STACK_RENDER_ROM) $(VECTOR_TARGET) $(VECTOR_ROM) exception_vector_probe_main.o exception_stack_renderer_probe_main.o exception_capture_return_probe_main.o exception_entry_probe_main.o exception_stack_probe_main.o renderer_probe_main.o $(OBJS) retail_hash.o gdrom_syscall_resident.o chainload.o resident_shim.elf resident_shim.bin resident_offsets.h reference_handoff.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
+	-rm -f $(TARGET) $(ROM) $(RENDERER_TARGET) $(RENDERER_ROM) $(ENTRY_TARGET) $(ENTRY_ROM) $(STACK_TARGET) $(STACK_ROM) $(CAPTURE_TARGET) $(CAPTURE_ROM) $(STACK_RENDER_TARGET) $(STACK_RENDER_ROM) $(VECTOR_TARGET) $(VECTOR_ROM) exception_vector_probe_main.o exception_stack_renderer_probe_main.o exception_capture_return_probe_main.o exception_entry_probe_main.o exception_stack_probe_main.o renderer_probe_main.o $(OBJS) retail_hash.o gdrom_syscall_resident.o chainload.o resident_shim.elf resident_shim.bin resident_offsets.h reference_handoff.o exception_diag.o native_entry.o native_startup.o native_enter_retail.o $(NATIVE_ELF) $(NATIVE_BIN) $(NATIVE_PAYLOAD) $(NATIVE_ROM) native_bootstrap.map exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
 .PHONY: all rom native-rom clean
