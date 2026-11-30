@@ -786,6 +786,12 @@ jobs:
           "$KOS_CC_BASE/bin/sh-elf-readelf" -W -S -l "$ELF" > native-bootstrap-layout.txt
           "$KOS_CC_BASE/bin/sh-elf-nm" -n "$ELF" > native-bootstrap-symbols.txt
           "$KOS_CC_BASE/bin/sh-elf-objdump" -drwC "$ELF" > native-bootstrap-disassembly.txt
+          grep -qi '! ac010000' native-bootstrap-disassembly.txt
+          grep -qi '! ad100000' native-bootstrap-disassembly.txt
+          if grep -qi 'fef10000' native-bootstrap-disassembly.txt; then
+            echo "Unexpected reference-game transfer destination 0xFEF10000 in native VF3 bootstrap" >&2
+            exit 1
+          fi
           "$KOS_BASE/utils/naomibintool/naomibintool" read "$ROM" > native-bootstrap-header.txt
           python3 -m py_compile tools/build_naomi_native_bootstrap.py
 
