@@ -41,7 +41,7 @@ static void run_retail_load_check(void){
  uint32_t id=vf3_gd_req_cmd(VF3_GD_CMD_DMAREAD,p);if(!id)return;vf3_gd_exec_server();
  do{check=vf3_gd_check_dma_trans(id,&left);if(check)break;thd_sleep(1);}while(++wait<5000u);
  uint32_t status=vf3_gd_get_cmd_stat(id,ext);
- retail_load_pass=(check==1u&&status==VF3_GDC_COMPLETE&&left==0u&&ext[2]==RETAIL_EXEC_BYTES);
+ retail_load_pass=(check==1u&&status==VF3_GDC_COMPLETE&&left==0u&&ext[2]==VF3_RETAIL_EXEC_BYTES);
  if(retail_load_pass)retail_sha_pass=vf3_retail_hash_matches((const uint8_t *)(uintptr_t)RETAIL_STAGE_P2);
 #endif
 }
