@@ -45,7 +45,7 @@ _native_entry:
     .align 2
 .Lsr_mask:          .long 0x400000f0
 .Lcode_dest:        .long 0x8c001000
-.Lcode_bytes:       .long (_bootstrap_file_end - _bootstrap_start)
+.Lcode_bytes:       .long _bootstrap_size
 .Lprefix_bytes:     .long 0x00008000
 .Lprefix_dest:      .long 0x8c008000
 .Ltemporary_stack:  .long 0x8c00f400
