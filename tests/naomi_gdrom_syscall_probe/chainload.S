@@ -341,7 +341,7 @@ vf3_gd_chainload:
     /* Install a temporary exception marker after the retail stub has set VBR. */
     sts.l pr,@-r15
     mov.l r7,@-r15
-    mov.l .Ldiag_install_addr,r0
+    mov.l .Ldiag_install_addr_stage2,r0
     jsr @r0
     nop
     mov.l @r15+,r7
@@ -370,6 +370,9 @@ vf3_gd_chainload:
     jmp @r1
     nop
 
+    .align 4
+.Ldiag_install_addr_stage2: .long vf3_diag_install_exception_monitor
+
     /*
      * The retail second-stage initializer installs its own exception vectors
      * in two routines. Wrap both calls so the monitor is reinstalled after
@@ -390,7 +393,7 @@ vf3_gd_chainload:
     mov.l r7,@-r15
     stc sr,r0
     mov.l r0,@-r15
-    mov.l .Ldiag_install_addr,r0
+    mov.l .Ldiag_install_addr_call2,r0
     jsr @r0
     nop
     mov.l .Lretail_stage2_call2_source_literal_addr,r1
@@ -412,6 +415,9 @@ vf3_gd_chainload:
     rts
     nop
 
+    .align 4
+.Ldiag_install_addr_call2: .long vf3_diag_install_exception_monitor
+
 .Lretail_stage2_call3_hook:
     sts.l pr,@-r15
     mov.l .Lretail_stage2_call3_original,r2
@@ -427,7 +433,7 @@ vf3_gd_chainload:
     mov.l r7,@-r15
     stc sr,r0
     mov.l r0,@-r15
-    mov.l .Ldiag_install_addr,r0
+    mov.l .Ldiag_install_addr_call3,r0
     jsr @r0
     nop
     mov.l .Lretail_stage2_call3_source_literal_addr,r1
@@ -448,6 +454,9 @@ vf3_gd_chainload:
     lds.l @r15+,pr
     rts
     nop
+
+    .align 4
+.Ldiag_install_addr_call3: .long vf3_diag_install_exception_monitor
 
     .align 4
 .Lretail_stage2_call2_original: .long 0xac004998
