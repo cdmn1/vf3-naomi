@@ -10,6 +10,8 @@ on:
       - "tools/generate_vf3_asset_map_header.py"
       - "tools/append_vf3_assets_to_naomi_rom.py"
       - "tools/build_vf3_netdimm_image.ps1"
+      - "tools/build_naomi_native_bootstrap.py"
+      - "tools/generate_resident_offsets.py"
       - "docs/THIRD_PARTY_NOTICES.md"
       - "tests/naomi_gdrom_syscall_probe/RETAIL_LOADCHECK_README.md"
       - "tests/naomi_gdrom_syscall_probe/Makefile"
@@ -740,6 +742,69 @@ jobs:
           (out / "BUILD_INFO.txt").write_text("\n".join(report) + "\n")
           print("\n".join(report))
           PY
+
+      - name: Build standalone descriptor-loaded VF3 native bootstrap
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          KOS_BASE: ${{ github.workspace }}/kos
+          KOS_CC_BASE: ${{ github.workspace }}/.toolchain/sh-elf
+        run: |
+          set -euo pipefail
+          export KOS_SUBARCH=naomi
+          . "$KOS_BASE/environ.sh"
+          export KOS_INC_PATHS_CPP=""
+          BUILD_VERSION="native-v${GITHUB_RUN_NUMBER}"
+          ROM="tests/naomi_gdrom_syscall_probe/vf3_naomi_native_bootstrap-${BUILD_VERSION}.bin"
+
+          # First pass determines the exact native base-ROM length. The map
+          # table size is fixed, so changing only its absolute payload base
+          # cannot change the final ROM length.
+          python3 tools/generate_vf3_asset_map_header.py \
+            --map-json vf3-netdimm-306mb-map.json \
+            --payload-base 0x02000000 \
+            --output tests/naomi_gdrom_syscall_probe/vf3_asset_map.h
+          make -C tests/naomi_gdrom_syscall_probe clean
+          NATIVE_ALLOW_MAP_BASE_MISMATCH=1 BUILD_VERSION="$BUILD_VERSION" \
+            make -C tests/naomi_gdrom_syscall_probe native-rom
+          FIRST_SIZE="$(stat -c '%s' "$ROM")"
+          PAYLOAD_BASE="$(python3 -c 'import sys; n=int(sys.argv[1]); print((n+2047)//2048*2048)' "$FIRST_SIZE")"
+
+          # Rebuild the resident bridge with the native ROM's own append
+          # offset, then require the ROM size to remain exactly unchanged.
+          python3 tools/generate_vf3_asset_map_header.py \
+            --map-json vf3-netdimm-306mb-map.json \
+            --payload-base "$PAYLOAD_BASE" \
+            --output tests/naomi_gdrom_syscall_probe/vf3_asset_map.h
+          make -C tests/naomi_gdrom_syscall_probe clean
+          BUILD_VERSION="$BUILD_VERSION" make -C tests/naomi_gdrom_syscall_probe native-rom
+          SECOND_SIZE="$(stat -c '%s' "$ROM")"
+          test "$FIRST_SIZE" = "$SECOND_SIZE"
+
+          ELF="tests/naomi_gdrom_syscall_probe/vf3_naomi_native_bootstrap.elf"
+          "$KOS_CC_BASE/bin/sh-elf-nm" -u "$ELF" > native-bootstrap-undefined.txt
+          test ! -s native-bootstrap-undefined.txt
+          "$KOS_CC_BASE/bin/sh-elf-readelf" -W -S -l "$ELF" > native-bootstrap-layout.txt
+          "$KOS_CC_BASE/bin/sh-elf-nm" -n "$ELF" > native-bootstrap-symbols.txt
+          "$KOS_CC_BASE/bin/sh-elf-objdump" -drwC "$ELF" > native-bootstrap-disassembly.txt
+          "$KOS_BASE/utils/naomibintool/naomibintool" read "$ROM" > native-bootstrap-header.txt
+          python3 -m py_compile tools/build_naomi_native_bootstrap.py
+
+          mkdir -p vf3-native-bootstrap
+          cp "$ROM" "vf3-native-bootstrap/vf3-naomi-native-bootstrap-base-v${GITHUB_RUN_NUMBER}.bin"
+          cp "${ROM%.bin}.build.json" vf3-native-bootstrap/BUILD_INFO.json
+          cp tests/naomi_gdrom_syscall_probe/vf3_asset_map.h vf3-native-bootstrap/
+          cp vf3-netdimm-306mb-map.json vf3-native-bootstrap/
+          cp docs/GDROM_DISC_FILE_MAP.csv vf3-native-bootstrap/
+          cp tools/pack_vf3_assets.py tools/append_vf3_assets_to_naomi_rom.py \
+             tools/build_vf3_netdimm_image.ps1 vf3-native-bootstrap/
+          cp docs/THIRD_PARTY_NOTICES.md vf3-native-bootstrap/THIRD_PARTY_NOTICES.txt
+          cp tests/naomi_gdrom_syscall_probe/NATIVE_BOOTSTRAP_README.md vf3-native-bootstrap/README.txt
+          cp native-bootstrap-layout.txt native-bootstrap-symbols.txt \
+             native-bootstrap-disassembly.txt native-bootstrap-header.txt \
+             vf3-native-bootstrap/
+          cp native-bootstrap-undefined.txt vf3-native-bootstrap/
+          echo "Native bootstrap base ROM: $SECOND_SIZE bytes" >> vf3-native-bootstrap/BUILD_INFO.txt
+          echo "Sector-aligned VF3 asset payload base: $PAYLOAD_BASE" >> vf3-native-bootstrap/BUILD_INFO.txt
 
       - name: Upload compact map-aware base ROM (no game assets)
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
