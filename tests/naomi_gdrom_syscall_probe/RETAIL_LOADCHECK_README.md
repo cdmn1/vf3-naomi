@@ -46,57 +46,41 @@ After displaying the successful result for approximately three seconds, the
 resident chainloader takes over. A successful GitHub build confirms
 compilation and packaging, not execution.
 
-## Reference-style NAOMI handoff
+## Reference bootstrap findings and current VF3 limitation
 
-The v293 handoff is a first reference-aligned revision. It keeps KOS as the
-proven first-stage loader and asset staging environment, but replaces the
-legacy P2 chainloader with a P1-resident handoff modelled on the successful
-Ikaruga and Daytona startup sequence.
+The v293 P1 handoff was a failed experiment: it produced the same red screen
+as v287. It must not be described as a successful reproduction of the
+Ikaruga/Daytona startup architecture.
 
-Reference-image analysis confirmed that both use a NAOMI descriptor with
-source `0x1000`, destination `0x0C020000`, and entry `0x0C028000`.
-Their entry stubs set `SR=0x400000F0` before their startup work, then run
-custom startup code from P1 RAM. Both ultimately enter the original retail
-executable with `SR=0x600000F0`, `VBR=0x8C00F400`,
-`FPSCR=0x00040001`, and `SP=0x8C00F000`.
+The actual reference disassemblies show a larger bootstrap sequence:
 
-The reference images also copy a 0x8000-byte prefix to
-`0x8C008000`. Analysis shows that prefix contains only 256 non-zero bytes
-and its VBR-relative exception/IRQ slots are zero in both images. It is not
-a populated exception-vector table. Their full custom startup sequence is
-responsible for establishing the runtime before game entry. VF3 does not
-copy a generic Dreamcast IP prefix as a partial step; this KOS-stage path
-keeps the existing NAOMI vector area intact until VF3's own startup code
-initializes its vectors.
+- The NAOMI descriptor loads a block from file offset `0x1000` to
+  `0x0C020000`, then enters at `0x0C028000`.
+- The entry stub copies approximately `0x34F4` bytes (Ikaruga) or
+  `0x43B8` bytes (Daytona) from the entry region to `0x8C001000`.
+- It copies the `0x8000`-byte prefix from `0x0C020000` to
+  `0x8C008000`. The sampled VBR/vector-area words at
+  `0x8C00F400`, `0x8C00F500`, `0x8C00F800` and `0x8C00FA00`
+  are zero in both references. Therefore the earlier VF3 assumption that
+  those NAOMI-provided contents must be preserved was wrong.
+- It sets a temporary stack at `0x8C00F400` and enters a custom startup
+  routine at `0x8C00185C` (Ikaruga) or `0x8C001F34` (Daytona).
+- That startup performs additional memory and board initialization,
+  installs BIOS service vectors, configures NAOMI/Holly/TA registers,
+  performs hardware waits and game-specific data transfer, and only then
+  transfers control to the retail executable with the common final CPU state.
 
-The active VF3 handoff now:
+The shared final state alone is not the bootstrap. v293 only changed the
+last handoff stage: it continued to use KOS as the first-stage runtime,
+omitted the reference custom startup, and entered the retail executable
+after copying it to `0x8C010000`. It also preserved the VBR region instead
+of reproducing the references' zero-prefix copy. Its unchanged red-screen
+result confirms that this partial approach has not solved startup.
 
-- executes from the resident P1 mapping at `0x8D000000`; it does not jump
-  into the resident P2 alias
-- sets `SR=0x400000F0` to mask interrupts **before** replacing the KOS stack
-- installs the reference temporary stack at `0x8C00F400`
-- copies the verified 1,179,648-byte retail executable from staging RAM
-  `0xAD100000` to `0x8C010000`
-- does not patch the retail executable's first-stage or second-stage
-  literals/call targets; `1ST_READ.BIN` is entered unmodified
-- invalidates the retail executable's data and instruction cache lines
-- sets the common final SH-4 state and jumps directly to
-  `1ST_READ.BIN` at `0x8C010000`
-
-BIOS services are installed before handoff:
-  - **B0:** synthetic eight-byte system ID, matching the working Ikaruga
-    reference strategy. The optional icon selector returns unsupported.
-  - **B4:** Naomi ROM-font pointer `0xA0100020`; lock/unlock selectors are
-    no-op success.
-  - **B8:** RAM-backed 128 KiB FlashROM with partition info, read, one-way
-    writes, and erase operations.
-  - **BC/C0:** resident GD-ROM-to-NetDIMM Holly DMA bridge.
-  - **E0:** fatal system-error trap.
-
-This is not yet a standalone descriptor-loaded VF3 bootstrap. A separate
-`0x0C020000` VF3 bootstrap would require porting the remaining shared startup
-requirements without transplanting Ikaruga/Daytona-specific cart-transfer
-code. That work remains separate from this first P1 handoff change.
+The next implementation must be a genuine descriptor-loaded NAOMI bootstrap
+with its own startup path. The Ikaruga/Daytona game-specific transfer from
+`0xAD100000` to `0xFEF10000` must not be copied blindly into VF3; VF3
+needs its own NetDIMM GD-ROM bridge, asset map and retail executable load.
 
 **FlashROM limitation:** B8 storage is currently a session-local RAM
 emulation. VF3 can read, write, and erase it during the session, but saved
