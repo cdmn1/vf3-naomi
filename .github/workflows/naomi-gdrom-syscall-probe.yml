@@ -795,8 +795,10 @@ jobs:
           cp tests/naomi_gdrom_syscall_probe/vf3_asset_map.h vf3-native-bootstrap/
           cp vf3-netdimm-306mb-map.json vf3-native-bootstrap/
           cp docs/GDROM_DISC_FILE_MAP.csv vf3-native-bootstrap/
+          mkdir -p vf3-native-bootstrap/tools
           cp tools/pack_vf3_assets.py tools/append_vf3_assets_to_naomi_rom.py \
-             tools/build_vf3_netdimm_image.ps1 vf3-native-bootstrap/
+             vf3-native-bootstrap/tools/
+          cp tools/build_vf3_netdimm_image.ps1 vf3-native-bootstrap/
           cp docs/THIRD_PARTY_NOTICES.md vf3-native-bootstrap/THIRD_PARTY_NOTICES.txt
           cp tests/naomi_gdrom_syscall_probe/NATIVE_BOOTSTRAP_README.md vf3-native-bootstrap/README.txt
           cp native-bootstrap-layout.txt native-bootstrap-symbols.txt \
