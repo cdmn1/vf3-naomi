@@ -97,9 +97,12 @@ vf3_gd_chainload:
     dt r5
     bf .Lmark_loop
 
+    /* Mark the point before changing stacks. This mark uses no stack. */
+    VF3_RAW_MARK .Lstage_offset_stack, .Lwhite_1555, .Lwhite_565
+
     /* Match the successful Dreamcast-to-NAOMI bootstrap's entry stack. */
     mov.l .Lstartup_stack,r15
-    VF3_RAW_MARK .Lstage_offset_stack, .Lwhite_1555, .Lwhite_565
+    VF3_RAW_MARK .Lstage_offset_stack_installed, .Lcyan_1555, .Lcyan_565
 
     /* No interrupt handler may return into the KOS image as it is replaced. */
     stc sr,r0
@@ -245,6 +248,7 @@ vf3_gd_chainload:
 
     .align 4
 .Lstage_offset_stack: .long 256
+.Lstage_offset_stack_installed: .long 288
 .Lstage_offset_sr: .long 320
 .Lstage_offset_source: .long 384
 .Lstage_offset_write: .long 448
