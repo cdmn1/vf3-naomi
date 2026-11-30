@@ -162,13 +162,21 @@ bridge:
 - `tests/naomi_gdrom_syscall_probe/retail_hash.c`: the same SHA-256 verifier used by the earlier KOS
   load-check probe, now shared with the native bootstrap.
 
-The descriptor payload places the 0x8000-byte prefix first, the bootstrap at
-payload offset 0x8000, and the existing resident bridge at payload offset
-0x10000 (source address `0x0C030000`). The bridge is copied to its existing
-reserved P2 destination at `0xAD000000`; its FAD table remains the generated
-411-entry VF3 map. The original `1ST_READ.BIN` is read from FAD 548574 for
-576 sectors into `0x8D100000`, hash-checked, copied unchanged to
-`0x8C010000`, and cache-invalidated before entry.
+The descriptor payload places a zero-filled 0x8000-byte prefix first,
+the bootstrap at payload offset 0x8000, and the existing resident bridge at
+payload offset 0x10000 (source address `0x0C030000`). The prefix is still
+copied to `0x8C008000), matching the reference entry path. The VF3 retail
+disassembly directly references the exception/vector area beginning at
+`0x8C00E000), which its own startup initializes; it has no direct references
+to the lower `0x8C008000`-`0x8C00DFFF` prefix data. The Ikaruga-only
+`0x8C008800` scratch buffer is not used by VF3.
+
+The bridge is copied to its existing reserved P2 destination at
+`0xAD000000`; its FAD table remains the generated 411-entry VF3 map. The
+original `1ST_READ.BIN` is read from FAD 548574 for 576 sectors into
+`0x8D100000`, hash-checked, copied through an explicit SH-4 P2-to-P2 routine
+from `0xAD100000` to `0xAC010000` (the uncached alias of
+`0x8C010000`), then cache-invalidated at `0x8C010000` before entry.
 
 The CI build is two-pass: it first measures the native base image, then
 rebuilds the resident map with the exact sector-aligned append offset for that
@@ -177,7 +185,14 @@ native base package contains no commercial game assets; the existing local
 PowerShell asset packer selects it automatically and appends the user's local
 VF3 files.
 
-This is an implementation, not a boot-success claim. CI must still compile
-and validate the native ROM before a test image is offered, and the exact
-combined image must then be tested in Flycast. The repeated v287/v293 red
-screen is not treated as evidence that any particular bootstrap stage ran.
+CI run 325 successfully compiled the native bootstrap, confirmed an empty
+undefined-symbol list, verified the normal and test descriptors both load at
+`0x0C020000) with entry `0x0C028000`, and checked the disassembly for the
+correct `0xAD100000` to `0xAC010000` retail copy. The copied bootstrap is
+2,260 bytes; the resident bridge is 266,428 bytes; the base ROM is 337,920
+bytes, with the asset payload base fixed at `0x52800`.
+
+This is a build and structural validation, not a boot-success claim. The
+complete image still needs the user's local VF3 assets appended and must then
+be tested in Flycast. The repeated v287/v293 red screen is not treated as
+evidence that any particular bootstrap stage ran.
