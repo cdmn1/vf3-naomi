@@ -9,26 +9,26 @@
 
     /* Load a 32-bit constant using a nearby, branch-skipped literal. */
     .macro VF3_LOAD32 reg, value
-    mov.l 9f,\\reg
+    mov.l 9f,\reg
     bra 8f
     nop
     .align 4
-9:  .long \\value
+9:  .long \value
 8:
     .endm
 
     /* r12 = framebuffer base, r13 = 0 for 1555 or nonzero for 565. */
     .macro VF3_RAW_MARK offset, color1555, color565
-    VF3_LOAD32 r6,\\offset
+    VF3_LOAD32 r6,\offset
     mov r12,r1
     add r6,r1
     tst r13,r13
     bf 1f
-    VF3_LOAD32 r4,\\color1555
+    VF3_LOAD32 r4,\color1555
     bra 2f
     nop
 1:
-    VF3_LOAD32 r4,\\color565
+    VF3_LOAD32 r4,\color565
 2:
     mov #32,r5
 3:
