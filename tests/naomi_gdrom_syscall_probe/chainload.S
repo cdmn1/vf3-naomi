@@ -268,7 +268,7 @@ vf3_gd_chainload:
 .Lgreen_1555:  .long 0x000003e0
 .Lgreen_565:   .long 0x000007e0
 .Ldiag_stage:        .long _vf3_diag_begin
-.Ldiag_install_addr: .long vf3_diag_install_exception_monitor
+.Ldiag_install_addr: .long _vf3_diag_install_exception_monitor
 .Lchainload_p2_addr: .long 0xad000000 + (.Lchainload_p2 - 0x8d000000)
 .Lfbreg_addr:        .long 0xa05f8050
 .Lfb_cfg_addr:       .long 0xa05f8044
@@ -371,7 +371,7 @@ vf3_gd_chainload:
     nop
 
     .align 4
-.Ldiag_install_addr_stage2: .long vf3_diag_install_exception_monitor
+.Ldiag_install_addr_stage2: .long _vf3_diag_install_exception_monitor
 
     /*
      * The retail second-stage initializer installs its own exception vectors
@@ -416,7 +416,7 @@ vf3_gd_chainload:
     nop
 
     .align 4
-.Ldiag_install_addr_call2: .long vf3_diag_install_exception_monitor
+.Ldiag_install_addr_call2: .long _vf3_diag_install_exception_monitor
 
 .Lretail_stage2_call3_hook:
     sts.l pr,@-r15
@@ -456,7 +456,7 @@ vf3_gd_chainload:
     nop
 
     .align 4
-.Ldiag_install_addr_call3: .long vf3_diag_install_exception_monitor
+.Ldiag_install_addr_call3: .long _vf3_diag_install_exception_monitor
 
     .align 4
 .Lretail_stage2_call2_original: .long 0xac004998
