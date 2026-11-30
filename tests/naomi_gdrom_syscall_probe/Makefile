@@ -23,7 +23,7 @@ STACK_RENDER_ROM = vf3_naomi_exception_stack_renderer_probe-$(BUILD_VERSION).bin
 VECTOR_TARGET = vf3_naomi_exception_vector_probe.elf
 VECTOR_ROM = vf3_naomi_exception_vector_probe-$(BUILD_VERSION).bin
 COMMON_OBJS = gdrom_syscall_client.o resident_shim_blob.o syscalls.o
-OBJS = main.o $(COMMON_OBJS)
+OBJS = main.o retail_hash.o $(COMMON_OBJS)
 NAOMIBINTOOL ?= $(KOS_BASE)/utils/naomibintool/naomibintool
 all: $(TARGET) $(RENDERER_TARGET) $(ENTRY_TARGET) $(STACK_TARGET) $(CAPTURE_TARGET) $(STACK_RENDER_TARGET) $(VECTOR_TARGET)
 rom: $(ROM) $(RENDERER_ROM) $(ENTRY_ROM) $(STACK_ROM) $(CAPTURE_ROM) $(STACK_RENDER_ROM) $(VECTOR_ROM)
@@ -113,6 +113,9 @@ $(VECTOR_TARGET): exception_vector_probe_main.o $(COMMON_OBJS)
 renderer_probe_main.o: renderer_probe_main.c
 	kos-cc -c renderer_probe_main.c -o $@
 
+retail_hash.o: retail_hash.c retail_hash.h
+	kos-cc -fno-jump-tables -c retail_hash.c -o $@
+
 $(TARGET): $(OBJS)
 	kos-cc -o $(TARGET) $(OBJS)
 $(RENDERER_TARGET): renderer_probe_main.o $(COMMON_OBJS)
@@ -135,5 +138,5 @@ include $(KOS_BASE)/Makefile.rules
 CFLAGS += -fno-jump-tables
 
 clean:
-	-rm -f $(TARGET) $(ROM) $(RENDERER_TARGET) $(RENDERER_ROM) $(ENTRY_TARGET) $(ENTRY_ROM) $(STACK_TARGET) $(STACK_ROM) $(CAPTURE_TARGET) $(CAPTURE_ROM) $(STACK_RENDER_TARGET) $(STACK_RENDER_ROM) $(VECTOR_TARGET) $(VECTOR_ROM) exception_vector_probe_main.o exception_stack_renderer_probe_main.o exception_capture_return_probe_main.o exception_entry_probe_main.o exception_stack_probe_main.o renderer_probe_main.o $(OBJS) gdrom_syscall_resident.o chainload.o resident_shim.elf resident_shim.bin resident_offsets.h reference_handoff.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
+	-rm -f $(TARGET) $(ROM) $(RENDERER_TARGET) $(RENDERER_ROM) $(ENTRY_TARGET) $(ENTRY_ROM) $(STACK_TARGET) $(STACK_ROM) $(CAPTURE_TARGET) $(CAPTURE_ROM) $(STACK_RENDER_TARGET) $(STACK_RENDER_ROM) $(VECTOR_TARGET) $(VECTOR_ROM) exception_vector_probe_main.o exception_stack_renderer_probe_main.o exception_capture_return_probe_main.o exception_entry_probe_main.o exception_stack_probe_main.o renderer_probe_main.o $(OBJS) retail_hash.o gdrom_syscall_resident.o chainload.o resident_shim.elf resident_shim.bin resident_offsets.h reference_handoff.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
 .PHONY: all rom clean
