@@ -108,7 +108,7 @@ The new payload should follow the reference entry sequence:
    loads the resident bridge and original retail executable, and performs the
    final register-state handoff.
 
-The following hardware sequences are byte-for-byte equivalent in the
+The following hardware register operations are the same in the
 Ikaruga and Daytona disassemblies and are candidates for a small, independent
 VF3 implementation:
 
