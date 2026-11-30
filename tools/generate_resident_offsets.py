@@ -17,6 +17,8 @@ FUNCTIONS = {
     "VF3_RESIDENT_ADDR_DIAG_PREPARE": "vf3_diag_prepare",
     "VF3_RESIDENT_ADDR_DIAG_SET_EXCEPTION_STACK": "vf3_diag_set_exception_stack",
     "VF3_RESIDENT_ADDR_DIAG_BEGIN": "vf3_diag_begin",
+    "VF3_RESIDENT_ADDR_DIAG_INSTALL_EXCEPTION_MONITOR": "vf3_diag_install_exception_monitor",
+    "VF3_RESIDENT_ADDR_DIAG_NOTE_OPERATION": "vf3_diag_note_operation",
     "VF3_RESIDENT_ADDR_DIAG_EXCEPTION_DISPLAY": "vf3_diag_exception_display",
     "VF3_RESIDENT_ADDR_EXCEPTION_ENTRY": "vf3_exception_entry",
     "VF3_RESIDENT_ADDR_EXCEPTION_CAPTURE_PROBE": "vf3_exception_capture_probe",
