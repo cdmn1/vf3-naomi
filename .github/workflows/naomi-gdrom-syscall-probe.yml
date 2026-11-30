@@ -814,6 +814,14 @@ jobs:
           path: vf3-compact-map-base/*
           if-no-files-found: error
 
+      - name: Upload native descriptor-loaded bootstrap base package
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vf3-naomi-native-bootstrap-base-v${{ github.run_number }}
+          path: vf3-native-bootstrap/*
+          if-no-files-found: error
+
       - name: Upload full-manifest-offset GD-ROM diagnostic
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
