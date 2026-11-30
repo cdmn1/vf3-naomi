@@ -26,6 +26,7 @@ SECTIONS
 
     . = ALIGN(4);
     _bootstrap_file_end = .;
+    _bootstrap_size = _bootstrap_file_end - _bootstrap_start;
 
     .bss (NOLOAD) :
     {
