@@ -78,7 +78,7 @@ static int init_reference_board_handshake(void)
     REG32(0xa05f6c80u) = 0xc3500000u;
     REG32(0xa05f6c14u) = 1u;
     for (uint32_t i = 0; i < POLL_LIMIT; ++i)
-        if (REG32(0xa05f6c18u) & 1u)
+        if ((REG32(0xa05f6c18u) & 1u) == 0u)
             return 1;
     return 0;
 }
