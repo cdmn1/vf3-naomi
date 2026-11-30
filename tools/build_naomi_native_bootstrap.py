@@ -27,7 +27,7 @@ def macro_value(header: Path, name: str) -> int:
     return int(match.group(1))
 
 
-def build(bootstrap: Path, resident: Path, header: Path, naomibintool: Path,
+def build(bootstrap: Path, resident: Path, header: Path, resident_offsets: Path, naomibintool: Path,
           output: Path, payload_output: Path, version: str,
           allow_map_base_mismatch: bool = False) -> dict:
     code = bootstrap.read_bytes()
@@ -36,7 +36,7 @@ def build(bootstrap: Path, resident: Path, header: Path, naomibintool: Path,
         raise ValueError(f"bootstrap size {len(code)} exceeds the 0x7000-byte copy window")
     if len(code) & 3:
         raise ValueError("bootstrap binary size must be a multiple of four")
-    if len(blob) != macro_value(header, "VF3_RESIDENT_IMAGE_SIZE"):
+    if len(blob) != macro_value(resident_offsets, "VF3_RESIDENT_IMAGE_SIZE"):
         raise ValueError("resident blob size differs from generated resident offsets")
     if len(blob) <= 0x20000 or len(blob) > 0x50000:
         raise ValueError(f"unexpected resident blob size: {len(blob)}")
@@ -123,13 +123,14 @@ def main() -> None:
     parser.add_argument("--bootstrap", type=Path, required=True)
     parser.add_argument("--resident", type=Path, required=True)
     parser.add_argument("--header", type=Path, required=True)
+    parser.add_argument("--resident-offsets", type=Path, required=True)
     parser.add_argument("--naomibintool", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--payload-output", type=Path, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--allow-map-base-mismatch", action="store_true")
     args = parser.parse_args()
-    build(args.bootstrap, args.resident, args.header, args.naomibintool,
+    build(args.bootstrap, args.resident, args.header, args.resident_offsets, args.naomibintool,
           args.output, args.payload_output, args.version,
           args.allow_map_base_mismatch)
 
