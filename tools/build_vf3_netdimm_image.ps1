@@ -20,11 +20,22 @@ foreach ($required in @($manifest, $map, $header, $packer, $append)) {
     }
 }
 
-$baseRoms = @(Get-ChildItem -LiteralPath $root -Filter "vf3-naomi-assetmap-base-v*.bin" -File)
-if ($baseRoms.Count -ne 1) {
-    throw "Expected exactly one compact base ROM in $root; found $($baseRoms.Count). Extract one vf3-naomi-compact-map-base package and keep its files together."
+$nativeBaseRoms = @(Get-ChildItem -LiteralPath $root -Filter "vf3-naomi-native-bootstrap-base-v*.bin" -File)
+$legacyBaseRoms = @(Get-ChildItem -LiteralPath $root -Filter "vf3-naomi-assetmap-base-v*.bin" -File)
+if ($nativeBaseRoms.Count -gt 1) {
+    throw "Expected one native-bootstrap base ROM in $root; found $($nativeBaseRoms.Count). Keep only one native base package in the folder."
 }
-$baseRom = $baseRoms[0]
+if ($nativeBaseRoms.Count -eq 1) {
+    $baseRom = $nativeBaseRoms[0]
+    $imageKind = "native-bootstrap"
+}
+elseif ($legacyBaseRoms.Count -eq 1) {
+    $baseRom = $legacyBaseRoms[0]
+    $imageKind = "chainload"
+}
+else {
+    throw "Expected exactly one native-bootstrap base ROM (preferred) or legacy compact base ROM in $root. Extract one complete base package and keep its files together."
+}
 
 $assetInput = Get-Item -LiteralPath $AssetsPath -ErrorAction Stop
 $python = Get-Command python -ErrorAction SilentlyContinue
@@ -41,7 +52,7 @@ if ([string]::IsNullOrWhiteSpace($OutputPath)) {
     if (-not $versionMatch.Success) {
         throw "Could not determine build version from base ROM filename: $($baseRom.Name)"
     }
-    $OutputPath = Join-Path (Get-Location) ("vf3-naomi-chainload-v{0}.bin" -f $versionMatch.Groups[1].Value)
+    $OutputPath = Join-Path (Get-Location) ("vf3-naomi-{0}-v{1}.bin" -f $imageKind, $versionMatch.Groups[1].Value)
 }
 $OutputPath = [System.IO.Path]::GetFullPath($OutputPath)
 
@@ -91,6 +102,7 @@ try {
     $generatedMap = Join-Path $work "vf3-netdimm-306mb-map.json"
 
     Write-Host "Base ROM: $($baseRom.Name)"
+    Write-Host "Boot architecture: $imageKind"
     Write-Host "Packing retail assets and validating file sizes/SHA-1..."
     & python $packer --assets $assetsFullPath --manifest $manifest --output $payload --map $generatedMap --exclude MOVIE_A.SFD
     if ($LASTEXITCODE -ne 0) {
