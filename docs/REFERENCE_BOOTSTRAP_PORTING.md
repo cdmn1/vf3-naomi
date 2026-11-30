@@ -113,8 +113,7 @@ The new payload should follow the reference entry sequence:
    final register-state handoff.
 
 The following hardware register operations are the same in the
-Ikaruga and Daytona disassemblies and are candidates for a small, independent
-VF3 implementation:
+Ikaruga and Daytona disassemblies and have been reimplemented in the independent VF3 bootstrap:
 
 - G1 DMA setup: write 0 to `0xFFA00020`, `0x1201` to
   `0xFFA0002C`, and `0x8201` to `0xFFA00040`; poll the final register
@@ -132,7 +131,7 @@ VF3 implementation:
   `FPSCR=0x00040001`, `SP=0x8C00F000`, and `r0-r7=0`.
 
 These common register sequences are implemented in
-`tests/naomi_gdrom_syscall_probe/native_startup.c`. The two handshake waits
+`tests/naomi_gdrom_syscall_probe/native_startup.c`. All hardware status waits
 are bounded in the VF3 version. The surrounding startup still contains
 game-specific data tables and transfer work; those are not transplanted.
 
@@ -147,20 +146,20 @@ first-stage runtime.
 The standalone implementation now lives alongside the proven VF3 resident
 bridge:
 
-- `native_entry.S`: descriptor entry stub, protected interrupt state, code
+- `tests/naomi_gdrom_syscall_probe/native_entry.S`: descriptor entry stub, protected interrupt state, code
   relocation to `0x8C001000`, 0x8000-byte prefix copy to `0x8C008000`, and
   temporary stack setup.
-- `native_startup.c`: freestanding VF3 startup, shared reference hardware
+- `tests/naomi_gdrom_syscall_probe/native_startup.c`: freestanding VF3 startup, shared reference hardware
   initialization, resident bridge placement, retail FAD DMA read, SHA-256
   verification, and copy to the original retail entry address.
-- `native_enter_retail.S`: final CPU-state handoff matching both references.
-- `native_bootstrap.ld`: constrains the copied code to the available
-  `0x7000)-byte window and rejects BSS that would need an uninitialized
+- `tests/naomi_gdrom_syscall_probe/native_enter_retail.S`: final CPU-state handoff matching both references.
+- `tests/naomi_gdrom_syscall_probe/native_bootstrap.ld`: constrains the copied code to the available
+  `0x7000`-byte window and rejects BSS that would need an uninitialized
   runtime.
 - `tools/build_naomi_native_bootstrap.py`: builds the descriptor-loaded
   payload and verifies both duplicated descriptors, entry points, payload
   bytes, and resident image placement.
-- `retail_hash.c`: the same SHA-256 verifier used by the earlier KOS
+- `tests/naomi_gdrom_syscall_probe/retail_hash.c`: the same SHA-256 verifier used by the earlier KOS
   load-check probe, now shared with the native bootstrap.
 
 The descriptor payload places the 0x8000-byte prefix first, the bootstrap at
