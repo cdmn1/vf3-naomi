@@ -112,6 +112,19 @@ The new payload should follow the reference entry sequence:
    loads the resident bridge and original retail executable, and performs the
    final register-state handoff.
 
+A separate requirement surfaced in the v325 black-screen test: a descriptor-loaded
+bare-metal program cannot assume that KOS has already selected a display mode.
+The old diagnostic renderer reads the PVR framebuffer registers and intentionally
+draws nothing when those registers do not describe a valid mode. The native
+bootstrap now performs the bare-metal equivalent of
+`vid_set_mode(DM_640x480_VGA, PM_RGB565)` before calling the resident renderer.
+It configures FB_CFG_1/2, render modulo, framebuffer size, vertical interrupt,
+interlace, border, scan/clock, bitmap window, framebuffer base, and the NAOMI
+VGA cable bits. It then paints a direct blue/white/green framebuffer checkpoint
+before copying or invoking the resident bridge. This separates failure to enter
+the descriptor-loaded bootstrap from failures later in the resident or GD-ROM
+path.
+
 The following hardware register operations are the same in the
 Ikaruga and Daytona disassemblies and have been reimplemented in the independent VF3 bootstrap:
 
@@ -185,14 +198,21 @@ native base package contains no commercial game assets; the existing local
 PowerShell asset packer selects it automatically and appends the user's local
 VF3 files.
 
-CI run 325 successfully compiled the native bootstrap, confirmed an empty
-undefined-symbol list, verified the normal and test descriptors both load at
-`0x0C020000` with entry `0x0C028000`, and checked the disassembly for the
-correct `0xAD100000` to `0xAC010000` retail copy. The copied bootstrap is
-2,260 bytes; the resident bridge is 266,428 bytes; the base ROM is 337,920
-bytes, with the asset payload base fixed at `0x52800`.
+CI run 325 compiled the first native-bootstrap draft, but the user tested
+both its asset-appended image and its standalone base and reported an immediate
+black screen. That result exposed the missing standalone video-mode setup; v325
+is rejected as a bootable image.
 
-This is a build and structural validation, not a boot-success claim. The
-complete image still needs the user's local VF3 assets appended and must then
-be tested in Flycast. The repeated v287/v293 red screen is not treated as
-evidence that any particular bootstrap stage ran.
+CI run 326 compiled the corrected bootstrap, confirmed an empty
+undefined-symbol list, verified the normal and test descriptors both load at
+`0x0C020000` with entry `0x0C028000`, and checked the generated code and
+descriptor layout. The copied bootstrap is 2,516 bytes; the resident bridge is
+266,428 bytes; the base ROM is 337,920 bytes, with the asset payload base fixed
+at `0x52800`. The v326 image now initializes the NAOMI VGA framebuffer and
+draws its early checkpoint before touching the resident bridge.
+
+This remains build and structural validation, not a boot-success claim. The
+standalone v326 base is the next required Flycast test; it contains no
+commercial game assets, so a later GD-ROM/retail-load failure is expected.
+Only after its initial diagnostic screen is visible should the full local VF3
+asset image be assembled and tested.
