@@ -58,9 +58,9 @@ _vf3_bios_font_vector:
     nop
     .endm
 
-    .global vf3_gd_chainload
-    .type vf3_gd_chainload,@function
-vf3_gd_chainload:
+    .global vf3_gd_chainload_legacy_p2
+    .type vf3_gd_chainload_legacy_p2,@function
+vf3_gd_chainload_legacy_p2:
     /* Record the handoff start while KOS and its normal stack still exist. */
     VF3_STAGE 1, .Ldiag_stage
     mov.l .Lchainload_p2_addr,r0
@@ -492,4 +492,4 @@ vf3_gd_chainload:
 .Lretail_stage2_mova_pc: .long 0xac004028
 .Lretail_stage2_a0000000: .long 0xa0000000
 
-    .size vf3_gd_chainload,.-vf3_gd_chainload
+    .size vf3_gd_chainload_legacy_p2,.-vf3_gd_chainload_legacy_p2
