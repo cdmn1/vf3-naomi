@@ -42,7 +42,7 @@ _native_entry:
     mov #9,r0
     mov.l r0,@r1
     mov.l .Lrender_modulo,r1
-    mov #160,r0
+    mov.l .Lrender_modulo_value,r0
     mov.l r0,@r1
     mov.l .Lfb_size,r1
     mov.l .Lfb_size_value,r0
@@ -51,7 +51,7 @@ _native_entry:
     mov.l .Lvpos_value,r0
     mov.l r0,@r1
     mov.l .Lil_cfg,r1
-    mov #0x100,r0
+    mov.l .Lil_cfg_value,r0
     mov.l r0,@r1
     mov.l .Lborder_x,r1
     mov.l .Lborder_x_value,r0
@@ -70,7 +70,7 @@ _native_entry:
     mov.l r0,@r1
 
     mov.l .Lbitmap_x,r1
-    mov #172,r0
+    mov.l .Lbitmap_x_value,r0
     mov.l r0,@r1
     mov.l .Lbitmap_y,r1
     mov.l .Lbitmap_y_value,r0
@@ -145,11 +145,13 @@ _native_entry:
 .Lfb_cfg_value:     .long 0x00800004
 .Lfb_cfg_2:         .long 0xa05f8048
 .Lrender_modulo:    .long 0xa05f804c
+.Lrender_modulo_value: .long 160
 .Lfb_size:          .long 0xa05f805c
 .Lfb_size_value:    .long 0x00177d3f
 .Lvpos_irq:         .long 0xa05f80cc
 .Lvpos_value:       .long 0x00150208
 .Lil_cfg:           .long 0xa05f80d0
+.Lil_cfg_value:     .long 0x00000100
 .Lborder_x:         .long 0xa05f80d4
 .Lborder_x_value:   .long 0x007e0345
 .Lscan_clk:         .long 0xa05f80d8
@@ -158,6 +160,7 @@ _native_entry:
 .Lborder_y_value:   .long 0x00240104
 .Lclear_100:        .long 0xfffffeff
 .Lbitmap_x:         .long 0xa05f80ec
+.Lbitmap_x_value:   .long 172
 .Lbitmap_y:         .long 0xa05f80f0
 .Lbitmap_y_value:   .long 0x00280028
 .Lfb_addr:          .long 0xa05f8050
