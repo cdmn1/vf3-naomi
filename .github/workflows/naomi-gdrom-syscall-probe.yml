@@ -244,6 +244,28 @@ jobs:
           Purpose: validate the exact direct framebuffer address/mode/stride method used by VF3 diagnostics
           EOF
 
+          # Reference-style descriptor-entry/relocation handoff control. It boots
+          # the already-validated KOS PVR app after relocating it from the 0x0C
+          # descriptor buffer to its normal 0x8C P1 address.
+          PVR_ROM="tests/naomi_fb_probe/vf3_naomi_fb_probe-v${GITHUB_RUN_NUMBER}.bin"
+          APP_BYTES="$(($(stat -c '%s' "$PVR_ROM") - 4096))"
+          "$KOS_CC_BASE/bin/sh-elf-gcc" -m4-single -x assembler-with-cpp \
+            -DAPP_BYTES="$APP_BYTES" -c tests/naomi_fb_probe/native_entry_wrapper.S \
+            -o /tmp/vf3-entry-wrapper.o
+          "$KOS_CC_BASE/bin/sh-elf-ld" -T tests/naomi_fb_probe/native_entry_wrapper.ld \
+            -o /tmp/vf3-entry-wrapper.elf /tmp/vf3-entry-wrapper.o
+          "$KOS_CC_BASE/bin/sh-elf-objcopy" -O binary /tmp/vf3-entry-wrapper.elf \
+            /tmp/vf3-entry-wrapper.bin
+          python3 tools/build_naomi_entry_handoff_probe.py \
+            --pvr-rom "$PVR_ROM" \
+            --stub /tmp/vf3-entry-wrapper.bin \
+            --naomibintool "$KOS_BASE/utils/naomibintool/naomibintool" \
+            --output "vf3-entry-handoff-probe/vf3_naomi_entry_handoff_probe-v${GITHUB_RUN_NUMBER}.bin" \
+            --payload-output /tmp/vf3-entry-handoff-payload.bin \
+            --version "v${GITHUB_RUN_NUMBER}"
+          cp "vf3-entry-handoff-probe/vf3_naomi_entry_handoff_probe-v${GITHUB_RUN_NUMBER}.build.json" \
+            vf3-entry-handoff-probe/BUILD_INFO.json
+
       - name: Upload standalone Naomi PVR display diagnostic
         uses: actions/upload-artifact@v4
         with:
@@ -846,4 +868,10 @@ jobs:
           path: |
             vf3-assetmap-build/*
             vf3-netdimm-306mb-map.json
+          if-no-files-found: error
+      - name: Upload descriptor-entry handoff control
+        uses: actions/upload-artifact@v4
+        with:
+          name: vf3-naomi-entry-handoff-probe-v${{ github.run_number }}
+          path: vf3-entry-handoff-probe/*
           if-no-files-found: error
