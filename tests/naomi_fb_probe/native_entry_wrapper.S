@@ -30,18 +30,12 @@ _entry_wrapper:
     cmp/pl r2
     bt .Lcopy_wrapper
 
-    /* Mirror the reference 0x8000-byte descriptor-prefix copy. */
-    mov.l .Lprefix_bytes,r2
-    mov r8,r3
-    sub r2,r3
-    mov.l .Lprefix_dest,r1
-.Lcopy_prefix:
-    mov.l @r3+,r0
-    mov.l r0,@r1
-    add #4,r1
-    add #-4,r2
-    cmp/pl r2
-    bt .Lcopy_prefix
+    /*
+     * Do NOT copy the descriptor prefix to 0x8C008000 here. Unlike the
+     * reference ports' custom startup, KOS crt0 may still rely on the
+     * loader's stack/runtime data in this region. Preserve it for this
+     * isolated KOS handoff test.
+     */
 
     /*
      * The known-good KOS PVR probe is stored at entry+0x1000 in the
@@ -70,9 +64,7 @@ _entry_wrapper:
 .Lsr_mask:          .long 0x400000f0
 .Lwrapper_dest:     .long 0x8c001000
 .Lwrapper_size:     .long _entry_wrapper_end - _entry_wrapper_start
-.Lprefix_bytes:     .long 0x00008000
-.Lprefix_dest:      .long 0x8c008000
-.Lapp_offset:       .long 0x00001000
+ .Lapp_offset:       .long 0x00001000
 .Lapp_dest:         .long 0x8c020000
 .Lapp_bytes:        .long APP_BYTES
 .Lapp_entry:        .long 0x8c020000
