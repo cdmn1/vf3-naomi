@@ -14,7 +14,13 @@ _native_entry:
     sts pr,r8
     add #-4,r8
 
-    /* Mask interrupts before changing stacks or copying the startup. */
+    /*
+     * Match the known-working v338 descriptor handoff: BL=1 as well as
+     * IMASK=15 while relocating code/prefix and installing the startup.
+     * The reference ports later enable normal exception handling in their
+     * own startup; this bootstrap must not vector through the blank prefix
+     * before it has installed/selected its runtime.
+     */
     mov.l .Lsr_mask,r0
     ldc r0,sr
 
@@ -54,7 +60,7 @@ _native_entry:
     nop
 
     .align 2
-.Lsr_mask:          .long 0x400000f0
+.Lsr_mask:          .long 0x500000f0
 .Lcode_dest:        .long 0x8c001000
 .Lcode_bytes:       .long _bootstrap_size
 .Lprefix_bytes:     .long 0x00008000
