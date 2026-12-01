@@ -55,7 +55,12 @@ _entry_wrapper:
     cmp/pl r2
     bt .Lcopy_app
 
-    /* Preserve the loader-provided stack for KOS crt0/startup. */
+    /*
+     * KOS startup.S pushes PR onto the incoming stack before switching to
+     * its own arch_stack_16m (0x8D000000) stack. A descriptor-entry loader
+     * stack is not guaranteed, so supply valid NAOMI RAM for that first push.
+     */
+    mov.l .Ltemporary_stack,r15
     mov.l .Lapp_entry,r0
     jmp @r0
     nop
@@ -67,7 +72,8 @@ _entry_wrapper:
  .Lapp_offset:       .long 0x00001000
 .Lapp_dest:         .long 0x8c020000
 .Lapp_bytes:        .long APP_BYTES
-.Lapp_entry:        .long 0x8c020000
+ .Lapp_entry:        .long 0x8c020000
+.Ltemporary_stack:  .long 0x8d000000
 
 _entry_wrapper_end:
     .size _entry_wrapper,.-_entry_wrapper
