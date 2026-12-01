@@ -18,7 +18,7 @@ _entry_wrapper:
     mov.l .Lsr_mask,r0
     ldc r0,sr
 
-    /* Mirror the reference copy of the entry stub into P1 RAM. */
+    /* Relocate this stub into safe P1 RAM, below the descriptor buffer. */
     mov.l .Lwrapper_dest,r1
     mov.l .Lwrapper_size,r2
     mov r8,r3
@@ -31,10 +31,22 @@ _entry_wrapper:
     bt .Lcopy_wrapper
 
     /*
-     * Do NOT copy the descriptor prefix to 0x8C008000 here. Unlike the
-     * reference ports' custom startup, KOS crt0 may still rely on the
-     * loader's stack/runtime data in this region. Preserve it for this
-     * isolated KOS handoff test.
+     * Critical: the descriptor buffer at 0x0C020000 and its P1 alias at
+     * 0x8C020000 are the same physical RAM. The later app relocation writes
+     * upward through that range and will overwrite this original stub at
+     * 0x0C028000. Continue only from the relocated copy at 0x8C001000.
+     *
+     * r8 deliberately retains the original descriptor-entry source address
+     * (0x0C028000), so the relocated continuation can still find the app.
+     */
+    mov.l .Lrelocated_entry,r0
+    jmp @r0
+    nop
+
+.Lrelocated_continue:
+    /*
+     * Do NOT copy the descriptor prefix to 0x8C008000 here. This is an
+     * isolated KOS handoff test, not the reference ports' custom startup.
      */
 
     /*
@@ -57,8 +69,8 @@ _entry_wrapper:
 
     /*
      * KOS startup.S pushes PR onto the incoming stack before switching to
-     * its own arch_stack_16m (0x8D000000) stack. A descriptor-entry loader
-     * stack is not guaranteed, so supply valid NAOMI RAM for that first push.
+     * its own arch_stack_16m (0x8D000000) stack. Supply valid NAOMI RAM for
+     * that first push.
      */
     mov.l .Ltemporary_stack,r15
     mov.l .Lapp_entry,r0
@@ -69,10 +81,11 @@ _entry_wrapper:
 .Lsr_mask:          .long 0x500000f0
 .Lwrapper_dest:     .long 0x8c001000
 .Lwrapper_size:     .long _entry_wrapper_end - _entry_wrapper_start
- .Lapp_offset:       .long 0x00001000
+.Lrelocated_entry:  .long 0x8c001000 + (.Lrelocated_continue - _entry_wrapper_start)
+.Lapp_offset:       .long 0x00001000
 .Lapp_dest:         .long 0x8c020000
 .Lapp_bytes:        .long APP_BYTES
- .Lapp_entry:        .long 0x8c020000
+.Lapp_entry:        .long 0x8c020000
 .Ltemporary_stack:  .long 0x8d000000
 
 _entry_wrapper_end:
