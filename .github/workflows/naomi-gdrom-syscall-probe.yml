@@ -56,7 +56,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: KallistiOS/KallistiOS
-          ref: master
+          # Pin to the exact KOS revision used by the v330 display probe.
+          ref: 645babd40137e3773267922cce65fe2aae80cec2
           path: kos
           fetch-depth: 1
 
