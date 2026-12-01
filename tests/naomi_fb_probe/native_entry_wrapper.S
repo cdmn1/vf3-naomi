@@ -66,7 +66,7 @@ _entry_wrapper:
     nop
 
     .align 2
-.Lsr_mask:          .long 0x400000f0
+.Lsr_mask:          .long 0x500000f0
 .Lwrapper_dest:     .long 0x8c001000
 .Lwrapper_size:     .long _entry_wrapper_end - _entry_wrapper_start
  .Lapp_offset:       .long 0x00001000
