@@ -46,14 +46,17 @@ static void init_naomi_video(void)
     REG32(PVR_FB_CFG_2) = 9u;
     REG32(PVR_RENDER_MODULO) = 160u;
     REG32(PVR_FB_SIZE) = 0x00177d3fu;
-    REG32(PVR_VPOS_IRQ) = 0x00240288u;
+    /* Exact DM_640x480_VGA timing fields from the pinned KOS vid_builtin table:
+       scanint1/2 = 21/260, bitmap = 172/40, border X = 141/843,
+       border Y = 36/516. Keep each field in its corresponding PVR register. */
+    REG32(PVR_VPOS_IRQ) = 0x00150208u;
     REG32(PVR_IL_CFG) = 0x00000100u;
-    REG32(PVR_BORDER_X) = 0x00ac0028u;
+    REG32(PVR_BORDER_X) = 0x008d034bu;
     REG32(PVR_SCAN_CLK) = 0x020c0359u;
-    REG32(PVR_BORDER_Y) = 0x00150104u;
+    REG32(PVR_BORDER_Y) = 0x00240104u;
     REG32(PVR_VIDEO_CFG) &= ~0x00000100u;
-    REG32(PVR_BITMAP_X) = 126u;
-    REG32(PVR_BITMAP_Y) = 0x03450345u;
+    REG32(PVR_BITMAP_X) = 172u;
+    REG32(PVR_BITMAP_Y) = 0x00280028u;
     REG32(PVR_FB_ADDR) = 0u;
 
     /* NAOMI is treated as VGA by KOS's vid_check_cable(). */
