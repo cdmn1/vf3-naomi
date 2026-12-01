@@ -61,7 +61,7 @@ _entry_wrapper:
     cmp/pl r2
     bt .Lcopy_app
 
-    mov.l .Ltemporary_stack,r15
+    /* Preserve the loader-provided stack for KOS crt0/startup. */
     mov.l .Lapp_entry,r0
     jmp @r0
     nop
@@ -75,7 +75,6 @@ _entry_wrapper:
 .Lapp_offset:       .long 0x00001000
 .Lapp_dest:         .long 0x8c020000
 .Lapp_bytes:        .long APP_BYTES
-.Ltemporary_stack: .long 0x8c00f400
 .Lapp_entry:        .long 0x8c020000
 
 _entry_wrapper_end:
