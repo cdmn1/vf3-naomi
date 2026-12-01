@@ -1,4 +1,4 @@
-name: VF3 Naomi GD-ROM syscall bridge probe
+name: VF3 Naomi GD-ROM syscall bridge probe # descriptor-entry handoff control
 
 on:
   push:
