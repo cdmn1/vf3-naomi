@@ -47,7 +47,7 @@ static void init_naomi_video(void)
     REG32(PVR_RENDER_MODULO) = 160u;
     REG32(PVR_FB_SIZE) = 0x00177d3fu;
     /* Exact DM_640x480_VGA timing fields from the pinned KOS vid_builtin table:
-       scanint1/2 = 21/260, bitmap = 172/40, border X = 141/843,
+       scanint1/2 = 21/260, bitmap = 172/40, border X = 126/837,
        border Y = 36/516. Keep each field in its corresponding PVR register. */
     REG32(PVR_VPOS_IRQ) = 0x00150208u;
     REG32(PVR_IL_CFG) = 0x00000100u;
@@ -223,6 +223,18 @@ void native_start(void)
 
     copy_resident_image();
     ((resident_fn0)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_INSTALL_EXCEPTION_MONITOR)();
+
+    /*
+     * The entry wrapper held SH-4 BL=1 through relocation and video setup.
+     * The resident monitor has now populated the general/TLB exception
+     * vectors, so clear BL while keeping IMASK=15. This permits the bridge's
+     * TRAPA-based BIOS service calls without enabling maskable interrupts.
+     */
+    {
+        const uint32_t runtime_sr = 0x400000f0u;
+        __asm__ volatile("ldc %0,sr" : : "r"(runtime_sr) : "memory");
+    }
+
     ((resident_fn1_void)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_BEGIN)(0u);
     note(0x10u, VF3_RESIDENT_IMAGE_SIZE, 0u);
 
