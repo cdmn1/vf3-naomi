@@ -51,7 +51,7 @@ static void init_naomi_video(void)
        border Y = 36/516. Keep each field in its corresponding PVR register. */
     REG32(PVR_VPOS_IRQ) = 0x00150208u;
     REG32(PVR_IL_CFG) = 0x00000100u;
-    REG32(PVR_BORDER_X) = 0x008d034bu;
+    REG32(PVR_BORDER_X) = 0x007e0345u;
     REG32(PVR_SCAN_CLK) = 0x020c0359u;
     REG32(PVR_BORDER_Y) = 0x00240104u;
     REG32(PVR_VIDEO_CFG) &= ~0x00000100u;
