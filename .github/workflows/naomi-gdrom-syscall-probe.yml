@@ -590,7 +590,7 @@ jobs:
           PY
 
       - name: Build self-contained synthetic FAD data-integrity ROM
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           KOS_BASE: ${{ github.workspace }}/kos
         run: |
@@ -674,7 +674,7 @@ jobs:
           PY
 
       - name: Upload self-contained GD-ROM data-integrity diagnostic
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: vf3-naomi-gdrom-datacheck-v${{ github.run_number }}
