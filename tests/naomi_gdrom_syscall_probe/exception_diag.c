@@ -89,16 +89,10 @@ static RT int refresh_screen_mode(void) {
     uint32_t size=*(volatile uint32_t *)(uintptr_t)FBSIZE;
     uint32_t il=*(volatile uint32_t *)(uintptr_t)ILCFG;
     uint32_t mode=(cfg>>2)&3u;
-    /* This monitor intentionally supports only the 16-bit framebuffer modes. */
     uint32_t width=((size&0x3ffu)+1u)*2u;
     uint32_t height=((size>>10)&0x3ffu)+1u;
     if(il&0x10u) height*=2u;
     if(width<160u || height<120u || mode>1u) return 0;
-    /*
-     * v192 isolation: validate the MMIO-derived mode without writing
-     * resident globals. The caller's next marker distinguishes a fault
-     * in this helper/read path from a fault in resident-data stores.
-     */
     return 1;
 }
 static RT uint16_t rgb(uint8_t r,uint8_t g,uint8_t b) {
@@ -146,167 +140,30 @@ static RT void hexval(uint32_t x,uint32_t y,uint32_t v,uint32_t scale,uint16_t c
 static RT void line(uint32_t y,const char *label,uint32_t v,uint16_t c) {
     text(8,y,label,2,c); hexval(104,y,v,2,c);
 }
-static RT void show_handoff(void) {
-    if(!refresh_screen_mode()) return;
-    clear(rgb(4,12,38));
-    text(8,8,t_handoff,2,rgb(255,255,255));
-    text(8,40,t_ready,1,rgb(80,255,160));
-    text(8,58,t_wait,1,rgb(255,255,255));
-    text(8,90,t_entry,2,rgb(255,220,80));
-    hexval(80,90,0x8c010000u,2,rgb(255,220,80));
-    text(8,124,t_bridge,1,rgb(120,200,255));
-}
-static RT void show_syscall(void) {
-    if(!refresh_screen_mode()) return;
-    clear(rgb(3,28,12));
-    text(8,8,t_syscall,2,rgb(255,255,255));
-    line(36,l_op,op,rgb(120,255,160));
-    line(58,l_arg,arg0,rgb(255,255,255));
-    line(80,l_ptr,arg1,rgb(255,255,255));
-    line(102,l_calls,calls,rgb(255,220,80));
-    text(8,128,t_request,2,rgb(120,200,255));
-    line(150,l_cmd,cmd,rgb(255,255,255));
-    line(172,l_fad,fad,rgb(255,255,255));
-    line(194,l_sectors,sectors,rgb(255,255,255));
-    line(216,l_dest,dest,rgb(255,255,255));
-}
 
 /* Exception screen renderer: avoids resident font/rodata lookups. */
 static RT uint8_t exception_hex_col(uint32_t n,uint32_t c) {
  switch(n) {
- case 0: switch(c) {
-  case 0: return 0x3eu;
-  case 1: return 0x41u;
-  case 2: return 0x41u;
-  case 3: return 0x41u;
-  case 4: return 0x3eu;
-  default: return 0u;
- }
- case 1: switch(c) {
-  case 0: return 0x0u;
-  case 1: return 0x42u;
-  case 2: return 0x7fu;
-  case 3: return 0x40u;
-  case 4: return 0x0u;
-  default: return 0u;
- }
- case 2: switch(c) {
-  case 0: return 0x42u;
-  case 1: return 0x61u;
-  case 2: return 0x51u;
-  case 3: return 0x49u;
-  case 4: return 0x46u;
-  default: return 0u;
- }
- case 3: switch(c) {
-  case 0: return 0x21u;
-  case 1: return 0x41u;
-  case 2: return 0x45u;
-  case 3: return 0x4bu;
-  case 4: return 0x31u;
-  default: return 0u;
- }
- case 4: switch(c) {
-  case 0: return 0x18u;
-  case 1: return 0x14u;
-  case 2: return 0x12u;
-  case 3: return 0x7fu;
-  case 4: return 0x10u;
-  default: return 0u;
- }
- case 5: switch(c) {
-  case 0: return 0x27u;
-  case 1: return 0x45u;
-  case 2: return 0x45u;
-  case 3: return 0x45u;
-  case 4: return 0x39u;
-  default: return 0u;
- }
- case 6: switch(c) {
-  case 0: return 0x3cu;
-  case 1: return 0x4au;
-  case 2: return 0x49u;
-  case 3: return 0x49u;
-  case 4: return 0x30u;
-  default: return 0u;
- }
- case 7: switch(c) {
-  case 0: return 0x1u;
-  case 1: return 0x71u;
-  case 2: return 0x9u;
-  case 3: return 0x5u;
-  case 4: return 0x3u;
-  default: return 0u;
- }
- case 8: switch(c) {
-  case 0: return 0x36u;
-  case 1: return 0x49u;
-  case 2: return 0x49u;
-  case 3: return 0x49u;
-  case 4: return 0x36u;
-  default: return 0u;
- }
- case 9: switch(c) {
-  case 0: return 0x6u;
-  case 1: return 0x49u;
-  case 2: return 0x49u;
-  case 3: return 0x29u;
-  case 4: return 0x1eu;
-  default: return 0u;
- }
- case 10: switch(c) {
-  case 0: return 0x7eu;
-  case 1: return 0x11u;
-  case 2: return 0x11u;
-  case 3: return 0x11u;
-  case 4: return 0x7eu;
-  default: return 0u;
- }
- case 11: switch(c) {
-  case 0: return 0x7fu;
-  case 1: return 0x49u;
-  case 2: return 0x49u;
-  case 3: return 0x49u;
-  case 4: return 0x36u;
-  default: return 0u;
- }
- case 12: switch(c) {
-  case 0: return 0x3eu;
-  case 1: return 0x41u;
-  case 2: return 0x41u;
-  case 3: return 0x41u;
-  case 4: return 0x22u;
-  default: return 0u;
- }
- case 13: switch(c) {
-  case 0: return 0x7fu;
-  case 1: return 0x41u;
-  case 2: return 0x41u;
-  case 3: return 0x22u;
-  case 4: return 0x1cu;
-  default: return 0u;
- }
- case 14: switch(c) {
-  case 0: return 0x7fu;
-  case 1: return 0x49u;
-  case 2: return 0x49u;
-  case 3: return 0x49u;
-  case 4: return 0x41u;
-  default: return 0u;
- }
- case 15: switch(c) {
-  case 0: return 0x7fu;
-  case 1: return 0x9u;
-  case 2: return 0x9u;
-  case 3: return 0x9u;
-  case 4: return 0x1u;
-  default: return 0u;
- }
- default: return 0u;
+ case 0: switch(c) { case 0:return 0x3eu; case 1:return 0x41u; case 2:return 0x41u; case 3:return 0x41u; case 4:return 0x3eu; default:return 0u; }
+ case 1: switch(c) { case 0:return 0u; case 1:return 0x42u; case 2:return 0x7fu; case 3:return 0x40u; case 4:return 0u; default:return 0u; }
+ case 2: switch(c) { case 0:return 0x42u; case 1:return 0x61u; case 2:return 0x51u; case 3:return 0x49u; case 4:return 0x46u; default:return 0u; }
+ case 3: switch(c) { case 0:return 0x21u; case 1:return 0x41u; case 2:return 0x45u; case 3:return 0x4bu; case 4:return 0x31u; default:return 0u; }
+ case 4: switch(c) { case 0:return 0x18u; case 1:return 0x14u; case 2:return 0x12u; case 3:return 0x7fu; case 4:return 0x10u; default:return 0u; }
+ case 5: switch(c) { case 0:return 0x27u; case 1:return 0x45u; case 2:return 0x45u; case 3:return 0x45u; case 4:return 0x39u; default:return 0u; }
+ case 6: switch(c) { case 0:return 0x3cu; case 1:return 0x4au; case 2:return 0x49u; case 3:return 0x49u; case 4:return 0x30u; default:return 0u; }
+ case 7: switch(c) { case 0:return 0x1u; case 1:return 0x71u; case 2:return 0x9u; case 3:return 0x5u; case 4:return 0x3u; default:return 0u; }
+ case 8: switch(c) { case 0:return 0x36u; case 1:return 0x49u; case 2:return 0x49u; case 3:return 0x49u; case 4:return 0x36u; default:return 0u; }
+ case 9: switch(c) { case 0:return 0x6u; case 1:return 0x49u; case 2:return 0x49u; case 3:return 0x29u; case 4:return 0x1eu; default:return 0u; }
+ case 10: switch(c) { case 0:return 0x7eu; case 1:return 0x11u; case 2:return 0x11u; case 3:return 0x11u; case 4:return 0x7eu; default:return 0u; }
+ case 11: switch(c) { case 0:return 0x7fu; case 1:return 0x49u; case 2:return 0x49u; case 3:return 0x49u; case 4:return 0x36u; default:return 0u; }
+ case 12: switch(c) { case 0:return 0x3eu; case 1:return 0x41u; case 2:return 0x41u; case 3:return 0x41u; case 4:return 0x22u; default:return 0u; }
+ case 13: switch(c) { case 0:return 0x7fu; case 1:return 0x41u; case 2:return 0x41u; case 3:return 0x22u; case 4:return 0x1cu; default:return 0u; }
+ case 14: switch(c) { case 0:return 0x7fu; case 1:return 0x49u; case 2:return 0x49u; case 3:return 0x49u; case 4:return 0x41u; default:return 0u; }
+ case 15: switch(c) { case 0:return 0x7fu; case 1:return 0x9u; case 2:return 0x9u; case 3:return 0x9u; case 4:return 0x1u; default:return 0u; }
+ default:return 0u;
  }
 }
-static RT void exception_draw_nibble(volatile uint16_t *fb,uint32_t x,uint32_t y,
-                                     uint32_t n,uint16_t color) {
+static RT void exception_draw_nibble(volatile uint16_t *fb,uint32_t x,uint32_t y,uint32_t n,uint16_t color) {
     for(uint32_t col=0;col<5;col++) {
         uint8_t bits=exception_hex_col(n,col);
         for(uint32_t row=0;row<7;row++) if(bits&(1u<<row))
@@ -315,36 +172,9 @@ static RT void exception_draw_nibble(volatile uint16_t *fb,uint32_t x,uint32_t y
                     fb[(y+row*2u+sy)*screen_w+x+col*2u+sx]=color;
     }
 }
-static RT void exception_draw_value(volatile uint16_t *fb,uint32_t x,uint32_t y,
-                                    uint32_t value,uint16_t color) {
+static RT void exception_draw_value(volatile uint16_t *fb,uint32_t x,uint32_t y,uint32_t value,uint16_t color) {
     for(uint32_t i=0;i<8;i++)
         exception_draw_nibble(fb,x+i*14u,y,(value>>((7u-i)*4u))&15u,color);
-}
-
-static RT void show_exception(void) {
-    if(!refresh_screen_mode()) return;
-    clear(rgb(45,0,0));
-
-    /*
-     * Minimal post-clear framebuffer diagnostic. Deliberately avoid:
-     * - exception-info reads
-     * - local arrays or stack-derived values
-     * - font/rodata accesses
-     * - helper calls after clear
-     *
-     * If these fixed blocks appear, execution continued after clear and
-     * direct framebuffer writes work. Register rendering can then be
-     * reintroduced in separately verified steps.
-     */
-    volatile uint16_t *fb=fbptr();
-    for(uint32_t y=12u;y<36u;y++) {
-        for(uint32_t x=8u;x<56u;x++)
-            fb[y*screen_w+x]=0xffffu;
-    }
-    for(uint32_t y=44u;y<68u;y++) {
-        for(uint32_t x=8u;x<56u;x++)
-            fb[y*screen_w+x]=0x07e0u;
-    }
 }
 
 RT uint32_t vf3_diag_set_exception_stack(uint32_t stack_top) {
@@ -352,7 +182,6 @@ RT uint32_t vf3_diag_set_exception_stack(uint32_t stack_top) {
     vf3_exception_stack_top = stack_top;
     return 1u;
 }
-
 static RT void vf3_diag_invalidate_vector_cache(uint32_t address) {
     uintptr_t line = (uintptr_t)address;
     uintptr_t index = 0xf0000000u | (address & 0x00001fe0u);
@@ -361,7 +190,6 @@ static RT void vf3_diag_invalidate_vector_cache(uint32_t address) {
     *(volatile uint32_t *)index = tag;
     __asm__ volatile("nop\nnop\nnop\nnop\nnop\nnop\nnop" ::: "memory");
 }
-
 RT uint32_t vf3_diag_prepare(uint32_t width,uint32_t height,uint32_t pixel_mode) {
     volatile uint16_t *general=(volatile uint16_t *)(uintptr_t)VEC_GENERAL;
     volatile uint16_t *tlb=(volatile uint16_t *)(uintptr_t)VEC_TLB;
@@ -370,23 +198,16 @@ RT uint32_t vf3_diag_prepare(uint32_t width,uint32_t height,uint32_t pixel_mode)
     w=width; h=height; pm=pixel_mode; active=0; calls=0;
     vf3_exception_stack_top=(uint32_t)(uintptr_t)(vf3_resident_exception_stack+sizeof(vf3_resident_exception_stack));
     if(width<320u || height<240u || pixel_mode>1u) return 0u;
-    /* General exceptions use VBR+0x100; TLB misses use VBR+0x400. */
-    general[0]=0xd001u; general[1]=0x402bu;
-    general[2]=0x0009u; general[3]=0x0009u;
+    general[0]=0xd001u; general[1]=0x402bu; general[2]=0x0009u; general[3]=0x0009u;
     *general_target=(uint32_t)(uintptr_t)vf3_exception_entry;
-    tlb[0]=0xd001u; tlb[1]=0x402bu;
-    tlb[2]=0x0009u; tlb[3]=0x0009u;
+    tlb[0]=0xd001u; tlb[1]=0x402bu; tlb[2]=0x0009u; tlb[3]=0x0009u;
     *tlb_target=(uint32_t)(uintptr_t)vf3_exception_entry;
-    if(general[0]!=0xd001u || general[1]!=0x402bu ||
-       *general_target!=(uint32_t)(uintptr_t)vf3_exception_entry ||
-       tlb[0]!=0xd001u || tlb[1]!=0x402bu ||
-       *tlb_target!=(uint32_t)(uintptr_t)vf3_exception_entry) return 0u;
+    if(general[0]!=0xd001u || general[1]!=0x402bu || *general_target!=(uint32_t)(uintptr_t)vf3_exception_entry ||
+       tlb[0]!=0xd001u || tlb[1]!=0x402bu || *tlb_target!=(uint32_t)(uintptr_t)vf3_exception_entry) return 0u;
     vf3_diag_invalidate_vector_cache(0x8c00f500u);
     vf3_diag_invalidate_vector_cache(0x8c00f800u);
     return 1u;
 }
-
-/* Read the active PVR mode and install the on-screen exception marker. */
 RT uint32_t vf3_diag_install_exception_monitor(void) {
     uint32_t cfg=*(volatile uint32_t *)(uintptr_t)FBCFG;
     uint32_t size=*(volatile uint32_t *)(uintptr_t)FBSIZE;
@@ -397,54 +218,33 @@ RT uint32_t vf3_diag_install_exception_monitor(void) {
     if(il&0x10u) height*=2u;
     return vf3_diag_prepare(width,height,mode);
 }
-
 RT void vf3_diag_begin(uint32_t stage) {
-    const char *label = t_stage1;
+    const char *label=t_stage1;
     if(stage==0u) { active=1u; show_handoff(); return; }
     if(!refresh_screen_mode()) return;
-    if(stage==2u) label=t_stage2;
-    else if(stage==3u) label=t_stage3;
-    else if(stage==4u) label=t_stage4;
-    else if(stage==5u) label=t_stage5;
-    else if(stage==6u) label=t_stage6;
-    else if(stage==7u) label=t_stage7;
-    clear(rgb(3,12,42));
-    text(8,8,t_chainload,2,rgb(255,255,255));
-    text(8,44,label,1,rgb(120,255,160));
-    text(8,78,t_entry,2,rgb(255,220,80));
-    hexval(80,78,0x8c010000u,2,rgb(255,220,80));
-    text(8,116,t_bridge,1,rgb(120,200,255));
-    text(8,152,t_wait,1,rgb(255,255,255));
+    if(stage==2u) label=t_stage2; else if(stage==3u) label=t_stage3; else if(stage==4u) label=t_stage4;
+    else if(stage==5u) label=t_stage5; else if(stage==6u) label=t_stage6; else if(stage==7u) label=t_stage7;
+    clear(rgb(3,12,42)); text(8,8,t_chainload,2,rgb(255,255,255)); text(8,44,label,1,rgb(120,255,160));
+    text(8,78,t_entry,2,rgb(255,220,80)); hexval(80,78,0x8c010000u,2,rgb(255,220,80));
+    text(8,116,t_bridge,1,rgb(120,200,255)); text(8,152,t_wait,1,rgb(255,255,255));
 }
-
 RT void vf3_diag_note_operation(uint32_t operation,uint32_t a,uint32_t b,uint32_t c) {
-    if(!active || operation==1u || operation==6u || operation==7u ||
-       operation==12u || operation==13u) return;
+    if(!active || operation==1u || operation==6u || operation==7u || operation==12u || operation==13u) return;
     calls++; op=operation; arg0=a; arg1=b; arg2=c; show_syscall();
 }
 RT void vf3_diag_note_request(uint32_t command,const uint32_t params[4]) {
     if(!active) return;
-    cmd=command;
-    if(params) { fad=params[0]; sectors=params[1]; dest=params[2]; }
-    show_syscall();
+    cmd=command; if(params) { fad=params[0]; sectors=params[1]; dest=params[2]; } show_syscall();
 }
-RT uint32_t vf3_diag_stack_c_test(void)
-{
+RT uint32_t vf3_diag_stack_c_test(void) {
     volatile uint32_t local_words[8];
-    for (uint32_t i = 0; i < 8u; ++i)
-        local_words[i] = 0x13579bdfu ^ (i * 0x01010101u);
-    for (uint32_t i = 0; i < 8u; ++i)
-        if (local_words[i] != (0x13579bdfu ^ (i * 0x01010101u)))
-            return 0xbad10000u | i;
+    for(uint32_t i=0;i<8u;i++) local_words[i]=0x13579bdfu^(i*0x01010101u);
+    for(uint32_t i=0;i<8u;i++) if(local_words[i]!=(0x13579bdfu^(i*0x01010101u))) return 0xbad10000u|i;
     return 0x51ac0ffeu;
 }
-
 RT void vf3_diag_exception_draw_once(void) {
-    /*
-     * Retail startup is allowed to change PVR timing/framebuffer registers.
-     * Re-establish the already-tested NAOMI VGA 640x480 RGB565 mode before
-     * drawing diagnostics; do not trust dimensions left by retail code.
-     */
+    /* Retail startup may alter PVR timing and framebuffer registers. Restore
+       the already-validated NAOMI VGA 640x480 RGB565 mode before rendering. */
     *(volatile uint32_t *)(uintptr_t)0xa05f80e8u |= 8u;
     *(volatile uint32_t *)(uintptr_t)0xa05f8044u &= ~1u;
     *(volatile uint32_t *)(uintptr_t)0xa05f8040u = 0u;
@@ -465,70 +265,52 @@ RT void vf3_diag_exception_draw_once(void) {
     *(volatile uint32_t *)(uintptr_t)0xa05f80e8u &= ~8u;
     *(volatile uint32_t *)(uintptr_t)0xa05f8044u |= 1u;
 
-    screen_w=640u;
-    screen_h=480u;
-    screen_pm=1u;
-
+    screen_w=640u; screen_h=480u; screen_pm=1u;
     volatile uint16_t *fb=(volatile uint16_t *)(uintptr_t)VRAM;
+
+    /* Diagnostic signature: blue means the exception monitor ran. */
     for(uint32_t y=0u;y<480u;y++)
-        for(uint32_t x=0u;x<640u;x++)
-            fb[y*640u+x]=0xf800u;
+        for(uint32_t x=0u;x<640u;x++) fb[y*640u+x]=0x001fu;
 
-    /* Fixed visual signature proves the exception renderer reached here. */
-    for(uint32_t y=12u;y<36u;y++)
-        for(uint32_t x=8u;x<56u;x++) fb[y*640u+x]=0xffffu;
-    for(uint32_t y=44u;y<68u;y++)
-        for(uint32_t x=8u;x<56u;x++) fb[y*640u+x]=0x07e0u;
+    /* Three large, unmistakable checkpoints are drawn before register text. */
+    for(uint32_t y=12u;y<60u;y++)
+        for(uint32_t x=12u;x<108u;x++) fb[y*640u+x]=0xffffu;
+    for(uint32_t y=72u;y<120u;y++)
+        for(uint32_t x=12u;x<108u;x++) fb[y*640u+x]=0x07e0u;
+    for(uint32_t y=132u;y<180u;y++)
+        for(uint32_t x=12u;x<108u;x++) fb[y*640u+x]=0xffe0u;
 
-    /*
-     * Six rows, top to bottom: SPC, SSR, SGR, EXPEVT, TEA, SR.
-     * Render raw hexadecimal glyphs only; this deliberately avoids the
-     * resident font/rodata path that may have been disturbed by retail init.
-     */
-    /* Avoid compiler-emitted memcpy: this resident image has no libc. */
-    exception_draw_value(fb,64u,92u,vf3_exception_info.spc,0xffffu);
-    exception_draw_value(fb,64u,144u,vf3_exception_info.ssr,0x07ffu);
-    exception_draw_value(fb,64u,196u,vf3_exception_info.sgr,0xffe0u);
-    exception_draw_value(fb,64u,248u,vf3_exception_info.expevt,0x07e0u);
-    exception_draw_value(fb,64u,300u,vf3_exception_info.tea,0xfd20u);
-    exception_draw_value(fb,64u,352u,vf3_exception_info.sr,0xf81fu);
+    /* Register values: SPC, SSR, SGR, EXPEVT, TEA, SR. */
+    exception_draw_value(fb,128u,24u,vf3_exception_info.spc,0xffffu);
+    exception_draw_value(fb,128u,96u,vf3_exception_info.ssr,0xffffu);
+    exception_draw_value(fb,128u,168u,vf3_exception_info.sgr,0xffffu);
+    exception_draw_value(fb,128u,240u,vf3_exception_info.expevt,0xffffu);
+    exception_draw_value(fb,128u,312u,vf3_exception_info.tea,0xffffu);
+    exception_draw_value(fb,128u,384u,vf3_exception_info.sr,0xffffu);
 }
-
 RT void vf3_diag_exception_display(void) {
-    /* Use the isolated MMIO-derived renderer proven by the v197 probe. */
     vf3_diag_exception_draw_once();
     for(;;) __asm__ volatile("nop");
 }
-
 extern void vf3_exception_rte_entry(void) __asm__("_vf3_exception_rte_entry");
-
-/* Install the general-exception vector stub, targeting the RTE handler. */
-RT uint32_t vf3_diag_check_rte(uint32_t expected_sp, uint32_t expected_spc) {
-    uint32_t result = 0u;
-    if (vf3_rte_handler_hits == 1u) result |= 1u << 0;
-    if (vf3_rte_handler_marker == 0x52544531u) result |= 1u << 1;
-    if (vf3_rte_saved_expevt == 0x00000160u) result |= 1u << 2;
-    if (vf3_rte_saved_spc == expected_spc) result |= 1u << 3;
-    if (vf3_rte_saved_sgr == expected_sp) result |= 1u << 4;
+RT uint32_t vf3_diag_check_rte(uint32_t expected_sp,uint32_t expected_spc) {
+    uint32_t result=0u;
+    if(vf3_rte_handler_hits==1u) result|=1u<<0;
+    if(vf3_rte_handler_marker==0x52544531u) result|=1u<<1;
+    if(vf3_rte_saved_expevt==0x00000160u) result|=1u<<2;
+    if(vf3_rte_saved_spc==expected_spc) result|=1u<<3;
+    if(vf3_rte_saved_sgr==expected_sp) result|=1u<<4;
     return result;
 }
-
 RT uint32_t vf3_diag_prepare_rte(void) {
     volatile uint16_t *general=(volatile uint16_t *)(uintptr_t)VEC_GENERAL;
     volatile uint32_t *general_target=(volatile uint32_t *)(uintptr_t)(VEC_GENERAL+8u);
-    vf3_exception_stack_top=(uint32_t)(uintptr_t)
-        (vf3_resident_exception_stack+sizeof(vf3_resident_exception_stack));
-    vf3_rte_handler_hits=0u;
-    vf3_rte_saved_spc=0u;
-    vf3_rte_saved_ssr=0u;
-    vf3_rte_saved_sgr=0u;
-    vf3_rte_saved_expevt=0u;
-    vf3_rte_handler_marker=0u;
-    general[0]=0xd001u; general[1]=0x402bu;
-    general[2]=0x0009u; general[3]=0x0009u;
+    vf3_exception_stack_top=(uint32_t)(uintptr_t)(vf3_resident_exception_stack+sizeof(vf3_resident_exception_stack));
+    vf3_rte_handler_hits=0u; vf3_rte_saved_spc=0u; vf3_rte_saved_ssr=0u;
+    vf3_rte_saved_sgr=0u; vf3_rte_saved_expevt=0u; vf3_rte_handler_marker=0u;
+    general[0]=0xd001u; general[1]=0x402bu; general[2]=0x0009u; general[3]=0x0009u;
     *general_target=(uint32_t)(uintptr_t)vf3_exception_rte_entry;
-    if(general[0]!=0xd001u || general[1]!=0x402bu ||
-       *general_target!=(uint32_t)(uintptr_t)vf3_exception_rte_entry) return 0u;
+    if(general[0]!=0xd001u || general[1]!=0x402bu || *general_target!=(uint32_t)(uintptr_t)vf3_exception_rte_entry) return 0u;
     vf3_diag_invalidate_vector_cache(0x8c00f500u);
     return 1u;
 }
