@@ -508,14 +508,6 @@ jobs:
           SECOND_SIZE="$(stat -c '%s' "$ROM")"
           test "$FIRST_SIZE" = "$SECOND_SIZE"
 
-          # Isolate native descriptor entry + raw PVR startup, omitting every
-          # resident/vector/board/GD-ROM operation from the full bootstrap.
-          BUILD_VERSION="v${GITHUB_RUN_NUMBER}" make -C tests/naomi_gdrom_syscall_probe native-stage-rom
-          STAGE_ROM="tests/naomi_gdrom_syscall_probe/vf3_naomi_native_stage_probe-v${GITHUB_RUN_NUMBER}.bin"
-          test -s "$STAGE_ROM"
-          mkdir -p native-stage-probe
-          cp "$STAGE_ROM" native-stage-probe/
-          cp "${STAGE_ROM%.bin}.build.json" native-stage-probe/BUILD_INFO.json
           mkdir -p vf3-assetmap-build
           cp "$ROM" "vf3-assetmap-build/vf3-naomi-assetmap-base-v${GITHUB_RUN_NUMBER}.bin"
           cp tests/naomi_gdrom_syscall_probe/vf3_asset_map.h vf3-assetmap-build/
@@ -774,6 +766,15 @@ jobs:
           BUILD_VERSION="$BUILD_VERSION" make -C tests/naomi_gdrom_syscall_probe native-rom
           SECOND_SIZE="$(stat -c '%s' "$ROM")"
           test "$FIRST_SIZE" = "$SECOND_SIZE"
+
+          # Isolate native descriptor entry + raw PVR startup, omitting every
+          # resident/vector/board/GD-ROM operation from the full bootstrap.
+          BUILD_VERSION="v${GITHUB_RUN_NUMBER}" make -C tests/naomi_gdrom_syscall_probe native-stage-rom
+          STAGE_ROM="tests/naomi_gdrom_syscall_probe/vf3_naomi_native_stage_probe-v${GITHUB_RUN_NUMBER}.bin"
+          test -s "$STAGE_ROM"
+          mkdir -p native-stage-probe
+          cp "$STAGE_ROM" native-stage-probe/
+          cp "${STAGE_ROM%.bin}.build.json" native-stage-probe/BUILD_INFO.json
 
           ELF="tests/naomi_gdrom_syscall_probe/vf3_naomi_native_bootstrap.elf"
           "$KOS_CC_BASE/bin/sh-elf-nm" -u "$ELF" > native-bootstrap-undefined.txt
