@@ -440,67 +440,67 @@ RT uint32_t vf3_diag_stack_c_test(void)
 }
 
 RT void vf3_diag_exception_draw_once(void) {
-    volatile uint32_t *cfgp=(volatile uint32_t *)(uintptr_t)FBCFG;
-    volatile uint32_t *sizep=(volatile uint32_t *)(uintptr_t)FBSIZE;
-    volatile uint32_t *basep=(volatile uint32_t *)(uintptr_t)FBREG;
-    uint32_t cfg=*cfgp, size=*sizep, base=*basep;
-    uint32_t mode=(cfg>>2)&3u;
-    uint32_t width=((size&0x3ffu)+1u)*2u;
-    uint32_t height=((size>>10)&0x3ffu)+1u;
-    if(mode>1u || width<160u || height<120u) return;
-    if(*(volatile uint32_t *)(uintptr_t)ILCFG & 0x10u) height*=2u;
+    /*
+     * Retail startup is allowed to change PVR timing/framebuffer registers.
+     * Re-establish the already-tested NAOMI VGA 640x480 RGB565 mode before
+     * drawing diagnostics; do not trust dimensions left by retail code.
+     */
+    *(volatile uint32_t *)(uintptr_t)0xa05f80e8u |= 8u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f8044u &= ~1u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f8040u = 0u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f8044u = 0x00800004u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f8048u = 9u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f804cu = 160u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f805cu = 0x00177d3fu;
+    *(volatile uint32_t *)(uintptr_t)0xa05f80ccu = 0x00150208u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f80d0u = 0x00000100u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f80d4u = 0x007e0345u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f80d8u = 0x020c0359u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f80dcu = 0x00240204u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f80e8u &= ~0x00000100u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f80ecu = 172u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f80f0u = 0x00280028u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f8050u = 0u;
+    *(volatile uint32_t *)(uintptr_t)0xa0702c00u &= 0xfffffcffu;
+    *(volatile uint32_t *)(uintptr_t)0xa05f80e8u &= ~8u;
+    *(volatile uint32_t *)(uintptr_t)0xa05f8044u |= 1u;
 
-    /* Publish the live geometry for the resident text/hex drawing helpers. */
-    screen_w=width;
-    screen_h=height;
-    screen_pm=mode;
+    screen_w=640u;
+    screen_h=480u;
+    screen_pm=1u;
 
-    volatile uint16_t *raw=(volatile uint16_t *)(uintptr_t)(VRAM|(base&0x007fffffu));
-    uint16_t red=(mode==0u)?0x7c00u:0xf800u;
-    uint16_t white=(mode==0u)?0x7fffu:0xffffu;
-    uint16_t green=(mode==0u)?0x03e0u:0x07e0u;
+    volatile uint16_t *fb=(volatile uint16_t *)(uintptr_t)VRAM;
+    for(uint32_t y=0u;y<480u;y++)
+        for(uint32_t x=0u;x<640u;x++)
+            fb[y*640u+x]=0xf800u;
 
-    for(uint32_t y=0u;y<height;y++)
-        for(uint32_t x=0u;x<width;x++)
-            raw[y*width+x]=red;
-
+    /* Fixed visual signature proves the exception renderer reached here. */
     for(uint32_t y=12u;y<36u;y++)
-        for(uint32_t x=8u;x<56u;x++)
-            raw[y*width+x]=white;
-
+        for(uint32_t x=8u;x<56u;x++) fb[y*640u+x]=0xffffu;
     for(uint32_t y=44u;y<68u;y++)
-        for(uint32_t x=8u;x<56u;x++)
-            raw[y*width+x]=green;
+        for(uint32_t x=8u;x<56u;x++) fb[y*640u+x]=0x07e0u;
 
     /*
-     * v387: display the values captured by exception_entry.S.
-     * Each row is label + eight hexadecimal digits, read only after the
-     * stack switch and privileged-register stores have completed.
+     * Six rows, top to bottom: SPC, SSR, SGR, EXPEVT, TEA, SR.
+     * Render raw hexadecimal glyphs only; this deliberately avoids the
+     * resident font/rodata path that may have been disturbed by retail init.
      */
-    uint32_t y=82u;
-    uint16_t c=rgb(255,255,255);
-    text(8u,y,l_spc,1u,c);
-    exception_draw_value(raw,80u,y-2u,vf3_exception_info.spc,c);
-
-    y+=22u; c=rgb(120,200,255);
-    text(8u,y,l_ssr,1u,c);
-    exception_draw_value(raw,80u,y-2u,vf3_exception_info.ssr,c);
-
-    y+=22u; c=rgb(255,220,80);
-    text(8u,y,l_sgr,1u,c);
-    exception_draw_value(raw,80u,y-2u,vf3_exception_info.sgr,c);
-
-    y+=22u; c=rgb(120,255,160);
-    text(8u,y,l_expevt,1u,c);
-    exception_draw_value(raw,80u,y-2u,vf3_exception_info.expevt,c);
-
-    y+=22u; c=rgb(255,160,120);
-    text(8u,y,l_tea,1u,c);
-    exception_draw_value(raw,80u,y-2u,vf3_exception_info.tea,c);
-
-    y+=22u; c=rgb(220,180,255);
-    text(8u,y,l_sr,1u,c);
-    exception_draw_value(raw,80u,y-2u,vf3_exception_info.sr,c);
+    const uint32_t values[6]={
+        vf3_exception_info.spc,
+        vf3_exception_info.ssr,
+        vf3_exception_info.sgr,
+        vf3_exception_info.expevt,
+        vf3_exception_info.tea,
+        vf3_exception_info.sr
+    };
+    const uint16_t colors[6]={0xffffu,0x07ffu,0xffe0u,0x07e0u,0xfd20u,0xf81fu};
+    for(uint32_t row=0u;row<6u;row++) {
+        uint32_t y=92u+52u*row;
+        for(uint32_t py=0u;py<16u;py++)
+            for(uint32_t px=0u;px<16u;px++)
+                fb[(y+py)*640u+24u+px]=colors[row];
+        exception_draw_value(fb,64u,y,values[row],colors[row]);
+    }
 }
 
 RT void vf3_diag_exception_display(void) {
