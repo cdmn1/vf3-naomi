@@ -935,7 +935,7 @@ jobs:
           SECOND_SIZE="$(stat -c '%s' "$OUT_ROM")"
           test "$FIRST_SIZE" = "$SECOND_SIZE"
           python3 -m py_compile tools/build_naomi_kos_handoff_probe.py
-          cp "$OUT_ROM.build.json" "$OUT_DIR/BUILD_INFO.json"
+          cp "${OUT_ROM%.bin}.build.json" "$OUT_DIR/BUILD_INFO.json"
           cat > "$OUT_DIR/README.txt" <<EOF
           VF3 NAOMI KOS-based GD-ROM bridge handoff test
           Build: $BUILD_VERSION
@@ -948,7 +948,6 @@ jobs:
           Base ROM bytes: $SECOND_SIZE
           EOF
           sha256sum "$OUT_ROM" > "$OUT_DIR/SHA256SUMS.txt"
-          cp "$OUT_ROM" "$OUT_DIR/"
 
       - name: Upload KOS-based GD-ROM bridge handoff
         uses: actions/upload-artifact@v4
