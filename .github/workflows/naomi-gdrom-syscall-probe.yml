@@ -265,6 +265,7 @@ jobs:
           cp "vf3-entry-handoff-probe/vf3_naomi_entry_handoff_probe-v${GITHUB_RUN_NUMBER}.build.json" \
             vf3-entry-handoff-probe/BUILD_INFO.json
 
+          # v381 uses a separately framed C function on the new stack.
           # v380 includes stack and VBR checkpoints after the proven raw PVR mode.
           # Exercise the same raw PVR mode sequence from the known-good KOS
           # descriptor wrapper and KOS stack, excluding native prefix/stack setup.
