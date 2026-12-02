@@ -271,8 +271,8 @@ void native_start(void)
     /* This call paints the resident handoff screen, so place the fourth
        checkpoint afterwards rather than letting it erase the progress strip. */
     ((resident_fn1_void)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_BEGIN)(0u);
-    draw_stage_marker(4u, 0u); /* protected runtime SR enabled */
     note(0x10u, VF3_RESIDENT_IMAGE_SIZE, 0u);
+    draw_stage_marker(4u, 0u); /* protected runtime SR enabled */
 
     if (!init_reference_g1_dma())
         stop_with_error(0x20u, 1u);
@@ -285,8 +285,8 @@ void native_start(void)
     draw_stage_marker(6u, 0u); /* board handshake completed */
 
     ((resident_fn0)(uintptr_t)VF3_RESIDENT_ADDR_GD_INSTALL)();
-    draw_stage_marker(7u, 0u); /* GD-ROM BIOS service installed */
     note(0x30u, 0x8c0000bcu, 0u);
+    draw_stage_marker(7u, 0u); /* GD-ROM BIOS service installed */
 
     if (!init_reference_cart_controller())
         stop_with_error(0x40u, REG32(0xa05f688cu));
