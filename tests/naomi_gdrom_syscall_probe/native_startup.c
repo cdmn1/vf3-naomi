@@ -15,6 +15,7 @@
 
 typedef uint32_t (*resident_fn0)(void);
 typedef void (*resident_fn1_void)(uint32_t);
+typedef void (*resident_fn_void)(void);
 typedef void (*resident_note_fn)(uint32_t,uint32_t,uint32_t,uint32_t);
 
 /* Bare-metal equivalent of KOS vid_set_mode(DM_640x480_VGA, PM_RGB565).
@@ -311,5 +312,12 @@ void native_start(void)
     note(0x60u, RETAIL_DEST_P1, VF3_RETAIL_EXEC_BYTES);
     draw_stage_marker(10u, 0u); /* original retail executable copied */
 
-    vf3_native_enter_retail();
+    /*
+     * Reuse the resident retail-aware chainloader for the final jump. Unlike
+     * the bare jump above, it instruments VF3's known first/second startup
+     * transitions and reinstalls the exception monitor after the retail
+     * startup routines that rewrite its vector slots.
+     */
+    ((resident_fn_void)(uintptr_t)VF3_RESIDENT_ADDR_LEGACY_CHAINLOAD)();
+    for (;;) __asm__ volatile("nop");
 }
