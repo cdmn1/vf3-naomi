@@ -19,6 +19,8 @@ uint32_t vf3_gd_last_dma_status(void);
 uint32_t vf3_gd_last_bytes(void);
 /* Prepare the resident exception/syscall diagnostic screen and vector. */
 uint32_t vf3_gd_diag_prepare(uint32_t width, uint32_t height, uint32_t pixel_mode);
+/* Read RTE capture results from the separately loaded resident image. */
+uint32_t vf3_gd_diag_check_rte(uint32_t expected_sp, uint32_t expected_spc);
 uint32_t vf3_gd_diag_set_exception_stack(uint32_t stack_top);
 /* Never returns: copies the verified retail executable to 0x8C010000 and jumps. */
 void vf3_gd_chainload(void);
