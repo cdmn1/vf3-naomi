@@ -4,7 +4,7 @@
 KOS_INIT_FLAGS(INIT_DEFAULT);
 
 extern uint32_t vf3_gd_install(void);
-extern uint32_t vf3_diag_prepare_rte(void);
+extern uint32_t vf3_gd_diag_prepare_rte(void);
 extern void vf3_exception_rte_trigger(void);
 extern char vf3_exception_rte_resume_pc;
 
@@ -62,7 +62,7 @@ int main(void)
     pvr_init_defaults();
     if (vf3_gd_install() == 0xffffffffu)
         for (;;) thd_sleep(1000);
-    if (vf3_diag_prepare_rte() != 1u)
+    if (vf3_gd_diag_prepare_rte() != 1u)
         for (;;) thd_sleep(1000);
 
     /*
