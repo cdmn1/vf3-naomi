@@ -49,7 +49,7 @@ def build(app_rom: Path, stub: Path, naomibintool: Path,
     payload = bytearray(APP_OFFSET)
     payload[STUB_OFFSET:STUB_OFFSET + len(stub_bytes)] = stub_bytes
     payload.extend(app)
-    payload.extend(b"\\0" * ((-len(payload)) % SECTOR_BYTES))
+    payload.extend(b"\0" * ((-len(payload)) % SECTOR_BYTES))
 
     payload_output.parent.mkdir(parents=True, exist_ok=True)
     payload_output.write_bytes(payload)
@@ -111,7 +111,7 @@ def build(app_rom: Path, stub: Path, naomibintool: Path,
             "LOADING RETAIL 1ST_READ",
         ],
     }
-    output.with_suffix(".build.json").write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+    output.with_suffix(".build.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
     return report
 
