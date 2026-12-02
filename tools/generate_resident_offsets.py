@@ -14,6 +14,7 @@ FUNCTIONS = {
     "VF3_RESIDENT_ADDR_LAST_DMA_STATUS": "vf3_gd_last_dma_status",
     "VF3_RESIDENT_ADDR_LAST_BYTES": "vf3_gd_last_bytes",
     "VF3_RESIDENT_ADDR_CHAINLOAD": "vf3_gd_chainload",
+    "VF3_RESIDENT_ADDR_LEGACY_CHAINLOAD": "vf3_gd_chainload_legacy_p2",
     "VF3_RESIDENT_ADDR_DIAG_PREPARE": "vf3_diag_prepare",
     "VF3_RESIDENT_ADDR_DIAG_PREPARE_RTE": "vf3_diag_prepare_rte",
     "VF3_RESIDENT_ADDR_DIAG_CHECK_RTE": "vf3_diag_check_rte",
