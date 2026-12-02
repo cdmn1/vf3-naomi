@@ -301,20 +301,15 @@ void native_start(void)
     copy_retail_to_entry();
 
     /*
-     * v412 entry-reachability probe:
-     * Replace only the first instruction in the in-memory copy with
-     * TRAPA #0x3F. The source 1ST_READ.BIN and its verified SHA-256 remain
-     * untouched. If the CPU reaches 0x8C010000, the already-installed
-     * resident general-exception handler must capture SPC=0x8C010002 and
-     * EXPEVT=0x00000160, then render its red/white/green diagnostic screen.
-     * If the ten green blocks remain visible, the first retail instruction
-     * was not reached (or exception dispatch failed before the handler).
+     * v413: enter the byte-for-byte retail executable.
+     * v412 proved that the CPU reaches 0x8C010000 and that the resident
+     * exception monitor can capture the first-instruction TRAPA. Do not
+     * patch the executable now: let its genuine first-stage startup run.
+     * If it raises an SH-4 exception, the resident monitor records SPC,
+     * SSR, SGR, EXPEVT and TEA on screen and halts for diagnosis.
      */
-    REG16(0xac010000u) = 0xc33fu; /* SH-4 TRAPA #0x3F */
-    invalidate_code(RETAIL_DEST_P1, 32u);
-
     note(0x60u, RETAIL_DEST_P1, VF3_RETAIL_EXEC_BYTES);
-    draw_stage_marker(10u, 0u); /* executable copied; entry trap armed */
+    draw_stage_marker(10u, 0u); /* original retail executable copied */
 
     vf3_native_enter_retail();
 }
