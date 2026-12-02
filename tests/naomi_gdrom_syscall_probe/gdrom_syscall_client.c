@@ -12,6 +12,7 @@ typedef void (*resident_fn_void)(void);
 typedef void (*resident_fn1)(uint32_t);
 typedef uint32_t (*resident_fn1_ret)(uint32_t);
 typedef uint32_t (*resident_fn3)(uint32_t, uint32_t, uint32_t);
+typedef uint32_t (*resident_fn2)(uint32_t, uint32_t);
 
 static int resident_loaded;
 
@@ -69,6 +70,13 @@ uint32_t vf3_gd_diag_prepare(uint32_t width, uint32_t height, uint32_t pixel_mod
     if (load_resident_image() != 0)
         return 0u;
     return ((resident_fn3)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_PREPARE)(width, height, pixel_mode);
+}
+
+uint32_t vf3_gd_diag_check_rte(uint32_t expected_sp, uint32_t expected_spc)
+{
+    if (load_resident_image() != 0)
+        return 0u;
+    return ((resident_fn2)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_CHECK_RTE)(expected_sp, expected_spc);
 }
 
 uint32_t vf3_gd_diag_prepare_rte(void)
