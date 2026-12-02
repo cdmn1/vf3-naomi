@@ -27,11 +27,6 @@ on:
       - ".github/workflows/naomi-gdrom-syscall-probe.yml"
   workflow_dispatch:
     inputs:
-      inspect_retail_archive:
-        description: "Download the retail archive for an optional fresh 1ST_READ analysis"
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -410,42 +405,6 @@ jobs:
           name: vf3-naomi-exception-vector-probe-v${{ github.run_number }}
           path: exception-vector-artifact/*
           if-no-files-found: error
-      - name: Inspect the retail 1ST_READ.BIN entry sequence
-        if: github.event_name == 'workflow_dispatch' && inputs.inspect_retail_archive == true
-        env:
-          KOS_CC_BASE: ${{ github.workspace }}/.toolchain/sh-elf
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y 7zip
-          curl --fail --location --retry 3 --retry-all-errors \
-            --user-agent "Mozilla/5.0" \
-            "https://www.dropbox.com/scl/fi/axraudzw49jtr8rzat9wc/dc-vf3tb-usa.7z?rlkey=k6uxeattji64870k5z48v93vs&dl=1" \
-            --output /tmp/dc-vf3tb-usa.7z
-          mkdir -p /tmp/vf3-retail-source
-          7z x -y -o/tmp/vf3-retail-source /tmp/dc-vf3tb-usa.7z >/tmp/vf3-7z-extract.log
-          RETAIL_BIN="$(find /tmp/vf3-retail-source -type f -iname '1ST_READ.BIN' -print -quit)"
-          test -n "$RETAIL_BIN"
-          {
-            echo "VF3tb USA retail entry analysis"
-            echo "File: 1ST_READ.BIN"
-            stat -c 'Bytes: %s' "$RETAIL_BIN"
-            sha256sum "$RETAIL_BIN"
-            echo
-            echo "First 128 bytes:"
-            od -An -tx1 -N128 "$RETAIL_BIN"
-            echo
-            echo "SH-4 disassembly at 0x8C010000 (first 100 instructions):"
-            "$KOS_CC_BASE/bin/sh-elf-objdump" -D -b binary -m sh4 -EL \
-              --adjust-vma=0x8c010000 "$RETAIL_BIN" | sed -n '1,115p'
-            echo
-            echo "Relocated stage-2 code (file offset 0x100 -> runtime 0x8C004000):"
-            dd if="$RETAIL_BIN" of=/tmp/vf3-stage2.bin bs=1 skip=256 count=16128 status=none
-            "$KOS_CC_BASE/bin/sh-elf-objdump" -D -b binary -m sh4 -EL \
-              --adjust-vma=0x8c004000 /tmp/vf3-stage2.bin | sed -n '1,180p'
-          } > retail-entry-analysis.txt
-          cat retail-entry-analysis.txt
-
       - name: Validate and upload GD-ROM syscall bridge ROM
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -456,7 +415,7 @@ jobs:
           if [ -f retail-entry-analysis.txt ]; then
             cp retail-entry-analysis.txt gdrom-syscall-artifact/
           else
-            printf '%s\n' "Optional retail archive inspection was not requested; analysis omitted." > gdrom-syscall-artifact/retail-entry-analysis.txt
+            printf '%s\n' "Retail entry analysis omitted; no external asset download is performed by CI." > gdrom-syscall-artifact/retail-entry-analysis.txt
           fi
           ROM="vf3_naomi_gdrom_syscall_probe-v${GITHUB_RUN_NUMBER}.bin"
           cp "tests/naomi_gdrom_syscall_probe/${ROM}" gdrom-syscall-artifact/
@@ -513,7 +472,6 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_vf3_asset_map_header.py' -v
           python3 -m unittest discover -s tests -p 'test_append_vf3_assets_to_naomi_rom.py' -v
           python3 -m unittest discover -s tests -p 'test_vf3_asset_map_from_manifest.py' -v
-          python3 -m unittest discover -s tests -p 'test_vf3_dropbox_asset_download.py' -v
           python3 -m py_compile
           python3 tools/generate_vf3_asset_map_from_manifest.py \
             --manifest docs/GDROM_DISC_FILE_MAP.csv \
