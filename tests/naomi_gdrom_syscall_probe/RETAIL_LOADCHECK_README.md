@@ -5,23 +5,17 @@ and Windows packing helpers. It does not contain the commercial game payload.
 
 ## Build the complete image on Windows
 
-1. Extract the compact-map-base ZIP from the GitHub Actions artifact.
+1. Extract the native-bootstrap base package from the GitHub Actions artifact.
 2. Open PowerShell in the extracted package folder.
-3. The simplest route is to run the builder with no arguments. It downloads the
-   project's existing shared Dropbox asset ZIP and extracts only the 411 files
-   listed in the manifest:
+3. Point the builder at your local extracted VF3tb USA folder:
 
    ```powershell
    Set-ExecutionPolicy -Scope Process Bypass
-   .\build_vf3_netdimm_image.ps1
+   .\build_vf3_netdimm_image.ps1 -AssetsPath "C:\Users\Tiago\Downloads\flycast-win64-2.7\dc-vf3tb-usa"
    ```
 
-   The Dropbox ZIP is the same user-supplied asset pack already used by the
-   project's CI packaging check. The download stays on your PC; no game assets
-   are uploaded to GitHub or included in the base artifact.
-
-4. Alternatively, pass a local original `.7z` archive, a ZIP archive, or the
-   folder containing its extracted files:
+4. Alternatively, pass a local original `.7z` archive (with 7-Zip installed),
+   a local ZIP archive, or the folder containing its extracted files:
 
    ```powershell
    Set-ExecutionPolicy -Scope Process Bypass
@@ -32,10 +26,10 @@ and Windows packing helpers. It does not contain the commercial game payload.
    .\build_vf3_netdimm_image.ps1 -AssetsPath "D:\VF3\ExtractedAssets"
    ```
 
-Automatic mode downloads the shared ZIP directly from Dropbox to your PC; the
-game assets are never uploaded to GitHub. For a local `.7z` archive it extracts
-with an installed 7-Zip; for a local ZIP it uses Python's ZIP support; for an
-extracted folder it searches recursively. It verifies every asset against the
+The builder uses only local files. It accepts an extracted folder, a local
+`.7z` archive (with 7-Zip installed), or a local ZIP archive. It validates
+every asset against the checked-in manifest. Game assets are never uploaded
+to GitHub or included in the base artifact. It verifies every asset against the
 checked-in manifest, packs all 411 included files (excluding only
 `MOVIE_A.SFD`), derives the payload offset from the base ROM's actual
 sector-aligned end, and appends the payload. `MOVIE_B.SFD` and `RELOAD.BIN`
