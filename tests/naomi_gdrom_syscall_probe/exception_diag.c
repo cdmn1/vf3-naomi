@@ -441,6 +441,15 @@ RT uint32_t vf3_diag_stack_c_test(void)
 
 RT void vf3_diag_exception_draw_once(void) {
     /*
+     * Stop any retail-startup TA/ISP/TSP work before touching the framebuffer.
+     * A pending 3D render could otherwise overwrite the diagnostic pixels
+     * after the SH-4 exception handler paints them.
+     */
+    *(volatile uint32_t *)(uintptr_t)0xa05f8008u = 0x00000003u;
+    __asm__ volatile("nop\nnop\nnop\nnop\nnop\nnop\nnop\nnop" ::: "memory");
+    *(volatile uint32_t *)(uintptr_t)0xa05f8008u = 0x00000000u;
+
+    /*
      * Retail startup may alter PVR timing/framebuffer registers. Restore
      * the validated NAOMI VGA 640x480 RGB565 mode before rendering.
      */
