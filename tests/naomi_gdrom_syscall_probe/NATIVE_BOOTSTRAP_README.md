@@ -13,7 +13,7 @@ locally by the supplied PowerShell script.
 3. Open PowerShell in that folder and run:
 
    ```powershell
-   .\build_vf3_netdimm_image.ps1 -AssetsPath "C:\path\to\dc-vf3tb-usa"
+   .\build_vf3_netdimm_image.ps1 -AssetsPath "C:\Users\Tiago\Downloads\flycast-win64-2.7\dc-vf3tb-usa"
    ```
 
    `AssetsPath` must point to the extracted retail VF3tb USA asset folder.
