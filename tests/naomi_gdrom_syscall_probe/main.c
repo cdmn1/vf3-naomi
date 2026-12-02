@@ -32,6 +32,7 @@ static pvr_ptr_t font_texture;
 static int dma_pass, pio_bridge_pass, direct_match, bridge_match, status_pass;
 static uint32_t old_service, dma_status, dma_bytes, dma_request, pio_request;
 static int retail_load_pass, retail_sha_pass;
+static const char *boot_stage = "KOS START";
 #define RETAIL_STAGE_P1 0x8d100000u
 #define RETAIL_STAGE_P2 0xad100000u
 
@@ -154,6 +155,7 @@ static void draw_screen(void)
 {
     char line[96];
     pvr_wait_ready(); pvr_scene_begin(); pvr_list_begin(PVR_LIST_TR_POLY);
+    draw_text(32,8,boot_stage);
     draw_text(32,32,"VF3 NAOMI GD-ROM SYSCALL BRIDGE");
     draw_text(32,76,"BIOS SERVICE VECTORS: B0/B4/B8/BC/C0/E0");
     draw_text(32,112,dma_pass?"DMAREAD / HOLLY DMA: PASS":"DMAREAD / HOLLY DMA: FAIL");
@@ -176,23 +178,56 @@ static void draw_screen(void)
 
 int main(void)
 {
+    /*
+     * Initialize and display immediately after KOS main starts. This makes
+     * the descriptor handoff and KOS runtime independently observable before
+     * any cartridge access, exception-vector installation or GD-ROM request.
+     */
+    pvr_init_defaults();
+    pvr_set_bg_color(0.02f,0.06f,0.12f);
+    font_texture = pvr_mem_malloc(256u*256u*2u);
+    if (!font_texture) for (;;) thd_sleep(1000);
+    font_init();
+    boot_stage = "KOS MAIN STARTED";
+    draw_screen();
+
+    boot_stage = "READING NAOMI CART PIO";
+    draw_screen();
     read_cart_pio();
+    boot_stage = "CART PIO READ COMPLETE";
+    draw_screen();
+
+    boot_stage = "INSTALLING GD-ROM SERVICE";
+    draw_screen();
     old_service = vf3_gd_install();
+    boot_stage = old_service == 0xffffffffu ? "RESIDENT INSTALL FAILED" : "GD-ROM SERVICE INSTALLED";
+    draw_screen();
+
+    boot_stage = "RUNNING DMAREAD TEST";
+    draw_screen();
     run_dma_syscall();
     /* Preserve the multi-chunk DMA result before the PIOREAD request replaces
        the bridge state with its own one-sector transfer. */
     dma_status = vf3_gd_last_dma_status();
     dma_bytes = vf3_gd_last_bytes();
     direct_match = compare_uncached(pio_words,dma_buffer);
+    boot_stage = "DMAREAD TEST COMPLETE";
+    draw_screen();
+
+    boot_stage = "RUNNING PIOREAD BRIDGE TEST";
+    draw_screen();
     run_pio_to_dma_bridge();
     bridge_match = compare_uncached(pio_words,pio_bridge_buffer);
-    run_retail_load_check();
+    boot_stage = "PIOREAD TEST COMPLETE";
+    draw_screen();
 
-    pvr_init_defaults();
-    pvr_set_bg_color(0.02f,0.06f,0.12f);
-    font_texture = pvr_mem_malloc(256u*256u*2u);
-    if (!font_texture) for (;;) thd_sleep(1000);
-    font_init();
+    boot_stage = "LOADING RETAIL 1ST_READ";
+    draw_screen();
+    run_retail_load_check();
+    boot_stage = retail_load_pass && retail_sha_pass ?
+        "RETAIL EXECUTABLE VERIFIED" : "RETAIL LOAD NOT VERIFIED";
+    draw_screen();
+
     /* Do not copy a generic Dreamcast IP template over 0x8C008000-0x8C010000.
        The reference NAOMI handoff uses VBR=0x8C00F400; the existing Naomi
        exception/IRQ vectors in that region must remain intact. The pinned
