@@ -3,19 +3,19 @@
 #include <stdint.h>
 
 __asm__(
-    ".section .text\\n"
-    ".align 2\\n"
-    ".global vf3_switch_to_native_stack\\n"
-    ".type vf3_switch_to_native_stack,@function\\n"
-    "vf3_switch_to_native_stack:\\n"
-    "mov.l 1f,r15\\n"
-    "mov.l 2f,r0\\n"
-    "jmp @r0\\n"
-    "nop\\n"
-    ".align 2\\n"
-    "1: .long 0x8c00f400\\n"
-    "2: .long vf3_after_stack_switch\\n"
-    ".size vf3_switch_to_native_stack,.-vf3_switch_to_native_stack\\n"
+    ".section .text\n"
+    ".align 2\n"
+    ".global vf3_switch_to_native_stack\n"
+    ".type vf3_switch_to_native_stack,@function\n"
+    "vf3_switch_to_native_stack:\n"
+    "mov.l 1f,r15\n"
+    "mov.l 2f,r0\n"
+    "jmp @r0\n"
+    "nop\n"
+    ".align 2\n"
+    "1: .long 0x8c00f400\n"
+    "2: .long vf3_after_stack_switch\n"
+    ".size vf3_switch_to_native_stack,.-vf3_switch_to_native_stack\n"
 );
 
 KOS_INIT_FLAGS(INIT_DEFAULT);
