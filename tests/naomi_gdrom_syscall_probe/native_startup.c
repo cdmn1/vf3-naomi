@@ -86,6 +86,35 @@ static void delay_short(void)
         __asm__ volatile("nop");
 }
 
+/* Persistent on-screen progress strip for the bare-metal startup. Each green
+   block is a completed stage; a red block identifies the stage that failed.
+   This uses only the framebuffer established by init_naomi_video(). */
+static void draw_stage_marker(uint32_t completed, uint32_t failed_slot)
+{
+    volatile uint16_t *fb = (volatile uint16_t *)(uintptr_t)PVR_VRAM_32;
+    for (uint32_t slot = 0; slot < 10u; ++slot) {
+        uint16_t color = 0x2104u;
+        if (failed_slot == slot + 1u)
+            color = 0xf800u;
+        else if (slot < completed)
+            color = 0x07e0u;
+        for (uint32_t y = 160u; y < 184u; ++y)
+            for (uint32_t x = 16u + slot * 36u; x < 44u + slot * 36u; ++x)
+                fb[y * 640u + x] = color;
+    }
+}
+
+static uint32_t failed_stage_slot(uint32_t stage)
+{
+    switch (stage) {
+    case 0x20u: return 5u; /* G1 DMA setup */
+    case 0x22u: return 6u; /* board handshake */
+    case 0x40u: return 8u; /* cartridge controller */
+    case 0x50u: return 9u; /* retail DMA / SHA-256 */
+    default: return 10u;
+    }
+}
+
 static void note(uint32_t stage, uint32_t value, uint32_t detail)
 {
     resident_note_fn fn = (resident_note_fn)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_NOTE_OPERATION;
@@ -95,6 +124,8 @@ static void note(uint32_t stage, uint32_t value, uint32_t detail)
 static void stop_with_error(uint32_t stage, uint32_t error)
 {
     resident_note_fn fn = (resident_note_fn)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_NOTE_OPERATION;
+    uint32_t slot = failed_stage_slot(stage);
+    draw_stage_marker(slot - 1u, slot);
     fn(0xeeu, stage, error, 0u);
     for (;;) __asm__ volatile("nop");
 }
@@ -220,9 +251,12 @@ void native_start(void)
        before copying or calling the resident bridge. */
     init_naomi_video();
     draw_boot_checkpoint();
+    draw_stage_marker(1u, 0u); /* PVR mode and first visible checkpoint */
 
     copy_resident_image();
+    draw_stage_marker(2u, 0u); /* resident image relocated to 0x8D000000 */
     ((resident_fn0)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_INSTALL_EXCEPTION_MONITOR)();
+    draw_stage_marker(3u, 0u); /* resident exception vectors installed */
 
     /*
      * The entry wrapper held SH-4 BL=1 through relocation and video setup.
@@ -234,6 +268,7 @@ void native_start(void)
         const uint32_t runtime_sr = 0x400000f0u;
         __asm__ volatile("ldc %0,sr" : : "r"(runtime_sr) : "memory");
     }
+    draw_stage_marker(4u, 0u); /* protected runtime SR enabled */
 
     ((resident_fn1_void)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_BEGIN)(0u);
     note(0x10u, VF3_RESIDENT_IMAGE_SIZE, 0u);
@@ -241,24 +276,30 @@ void native_start(void)
     if (!init_reference_g1_dma())
         stop_with_error(0x20u, 1u);
     note(0x21u, 0x8201u, 0u);
+    draw_stage_marker(5u, 0u); /* G1 DMA initialized */
 
     if (!init_reference_board_handshake())
         stop_with_error(0x22u, 2u);
     note(0x23u, 0x6155405fu, 0u);
+    draw_stage_marker(6u, 0u); /* board handshake completed */
 
     ((resident_fn0)(uintptr_t)VF3_RESIDENT_ADDR_GD_INSTALL)();
+    draw_stage_marker(7u, 0u); /* GD-ROM BIOS service installed */
     note(0x30u, 0x8c0000bcu, 0u);
 
     if (!init_reference_cart_controller())
         stop_with_error(0x40u, REG32(0xa05f688cu));
     note(0x41u, REG32(0xa0702800u), 0u);
+    draw_stage_marker(8u, 0u); /* cartridge controller initialized */
 
     if (!load_and_verify_retail())
         stop_with_error(0x50u, 0x1a570001u);
     note(0x51u, VF3_RETAIL_EXEC_BYTES, VF3_ASSET_TEST_FAD);
+    draw_stage_marker(9u, 0u); /* real retail executable loaded and hashed */
 
     copy_retail_to_entry();
     note(0x60u, RETAIL_DEST_P1, VF3_RETAIL_EXEC_BYTES);
+    draw_stage_marker(10u, 0u); /* executable copied to its entry address */
 
     vf3_native_enter_retail();
 }
