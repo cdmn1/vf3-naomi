@@ -32,12 +32,14 @@ and Windows packing helpers. It does not contain the commercial game payload.
    .\build_vf3_netdimm_image.ps1 -AssetsPath "D:\VF3\ExtractedAssets"
    ```
 
-The script uses only files already on your PC. For a 7z archive it extracts
-locally using an installed 7-Zip; for a folder it searches recursively. It
-verifies every asset against the checked-in manifest, packs all 411 included
-files (excluding only `MOVIE_A.SFD`), derives the payload offset from the base
-ROM's actual sector-aligned end, and appends the payload. `MOVIE_B.SFD` and
-`RELOAD.BIN` remain included.
+Automatic mode downloads the shared ZIP directly from Dropbox to your PC; the
+game assets are never uploaded to GitHub. For a local `.7z` archive it extracts
+with an installed 7-Zip; for a local ZIP it uses Python's ZIP support; for an
+extracted folder it searches recursively. It verifies every asset against the
+checked-in manifest, packs all 411 included files (excluding only
+`MOVIE_A.SFD`), derives the payload offset from the base ROM's actual
+sector-aligned end, and appends the payload. `MOVIE_B.SFD` and `RELOAD.BIN`
+remain included.
 
 Python 3 is required. The completed image is written to the current PowerShell
 folder as `vf3-naomi-chainload-vNN.bin` (unless `-OutputPath` is supplied).
