@@ -265,6 +265,7 @@ jobs:
           cp "vf3-entry-handoff-probe/vf3_naomi_entry_handoff_probe-v${GITHUB_RUN_NUMBER}.build.json" \
             vf3-entry-handoff-probe/BUILD_INFO.json
 
+          # v380 includes stack and VBR checkpoints after the proven raw PVR mode.
           # Exercise the same raw PVR mode sequence from the known-good KOS
           # descriptor wrapper and KOS stack, excluding native prefix/stack setup.
           BUILD_VERSION="v${GITHUB_RUN_NUMBER}" make -C tests/naomi_fb_probe raw-rom
