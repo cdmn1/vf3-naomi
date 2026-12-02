@@ -11,6 +11,7 @@ on:
       - "tools/append_vf3_assets_to_naomi_rom.py"
       - "tools/build_vf3_netdimm_image.ps1"
       - "tools/build_naomi_native_bootstrap.py"
+      - "tools/build_naomi_kos_handoff_probe.py"
       - "tools/generate_resident_offsets.py"
       - "docs/THIRD_PARTY_NOTICES.md"
       - "tests/naomi_gdrom_syscall_probe/RETAIL_LOADCHECK_README.md"
@@ -875,4 +876,83 @@ jobs:
         with:
           name: vf3-naomi-entry-handoff-probe-v${{ github.run_number }}
           path: vf3-entry-handoff-probe/*
+          if-no-files-found: error
+      - name: Build KOS-based GD-ROM bridge handoff
+        env:
+          KOS_BASE: ${{ github.workspace }}/kos
+          KOS_CC_BASE: ${{ github.workspace }}/.toolchain/sh-elf
+        run: |
+          set -euo pipefail
+          export KOS_SUBARCH=naomi
+          . "$KOS_BASE/environ.sh"
+          export KOS_INC_PATHS_CPP=""
+          BUILD_VERSION="v${GITHUB_RUN_NUMBER}"
+          APP_ROM="tests/naomi_gdrom_syscall_probe/vf3_naomi_gdrom_syscall_probe-${BUILD_VERSION}.bin"
+          OUT_DIR="vf3-kos-gdrom-handoff"
+          OUT_ROM="$OUT_DIR/vf3-naomi-gdrom-kos-handoff-base-${BUILD_VERSION}.bin"
+          mkdir -p "$OUT_DIR"
+
+          build_handoff() {
+            local app_bytes
+            app_bytes="$(($(stat -c '%s' "$APP_ROM") - 4096))"
+            "$KOS_CC_BASE/bin/sh-elf-gcc" -m4-single -x assembler-with-cpp \
+              -DAPP_BYTES="$app_bytes" -c tests/naomi_fb_probe/native_entry_wrapper.S \
+              -o /tmp/vf3-kos-entry-wrapper.o
+            "$KOS_CC_BASE/bin/sh-elf-ld" -T tests/naomi_fb_probe/native_entry_wrapper.ld \
+              -o /tmp/vf3-kos-entry-wrapper.elf /tmp/vf3-kos-entry-wrapper.o
+            "$KOS_CC_BASE/bin/sh-elf-objcopy" -O binary /tmp/vf3-kos-entry-wrapper.elf \
+              /tmp/vf3-kos-entry-wrapper.bin
+            python3 tools/build_naomi_kos_handoff_probe.py \
+              --app-rom "$APP_ROM" \
+              --stub /tmp/vf3-kos-entry-wrapper.bin \
+              --naomibintool "$KOS_BASE/utils/naomibintool/naomibintool" \
+              --output "$OUT_ROM" \
+              --payload-output /tmp/vf3-kos-handoff-payload.bin \
+              --version "$BUILD_VERSION"
+          }
+
+          # First pass determines the final wrapped ROM size.
+          python3 tools/generate_vf3_asset_map_header.py \
+            --map-json vf3-netdimm-306mb-map.json \
+            --payload-base 0x02000000 \
+            --output tests/naomi_gdrom_syscall_probe/vf3_asset_map.h
+          make -C tests/naomi_gdrom_syscall_probe clean
+          BUILD_VERSION="$BUILD_VERSION" make -C tests/naomi_gdrom_syscall_probe rom
+          build_handoff
+          FIRST_SIZE="$(stat -c '%s' "$OUT_ROM")"
+          PAYLOAD_BASE="$(python3 -c 'import sys; n=int(sys.argv[1]); print((n+2047)//2048*2048)' "$FIRST_SIZE")"
+
+          # Rebuild the KOS app with asset offsets pointing to the end of this
+          # descriptor-wrapper ROM. The table length is fixed, so final size
+          # must remain identical.
+          python3 tools/generate_vf3_asset_map_header.py \
+            --map-json vf3-netdimm-306mb-map.json \
+            --payload-base "$PAYLOAD_BASE" \
+            --output tests/naomi_gdrom_syscall_probe/vf3_asset_map.h
+          make -C tests/naomi_gdrom_syscall_probe clean
+          BUILD_VERSION="$BUILD_VERSION" make -C tests/naomi_gdrom_syscall_probe rom
+          build_handoff
+          SECOND_SIZE="$(stat -c '%s' "$OUT_ROM")"
+          test "$FIRST_SIZE" = "$SECOND_SIZE"
+          python3 -m py_compile tools/build_naomi_kos_handoff_probe.py
+          cp "$OUT_ROM.build.json" "$OUT_DIR/BUILD_INFO.json"
+          cat > "$OUT_DIR/README.txt" <<EOF
+          VF3 NAOMI KOS-based GD-ROM bridge handoff test
+          Build: $BUILD_VERSION
+          Wrapper: exact verified v338 descriptor-entry relocation wrapper
+          Runtime: pinned KallistiOS Naomi startup; no custom bare-metal PVR setup
+          First on-screen marker: KOS MAIN STARTED
+          Later markers show progress through cartridge PIO, resident service install,
+          DMAREAD, PIOREAD and retail 1ST_READ.BIN loading.
+          No commercial game assets are appended. Asset payload base: $PAYLOAD_BASE
+          Base ROM bytes: $SECOND_SIZE
+          EOF
+          sha256sum "$OUT_ROM" > "$OUT_DIR/SHA256SUMS.txt"
+          cp "$OUT_ROM" "$OUT_DIR/"
+
+      - name: Upload KOS-based GD-ROM bridge handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: vf3-naomi-kos-gdrom-handoff-v${{ github.run_number }}
+          path: vf3-kos-gdrom-handoff/*
           if-no-files-found: error
