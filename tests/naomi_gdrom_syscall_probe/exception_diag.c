@@ -12,6 +12,12 @@
 
 typedef struct { uint32_t spc, ssr, sgr, expevt, tea, sr; } vf3_exception_info_t;
 volatile vf3_exception_info_t vf3_exception_info RD;
+volatile uint32_t vf3_rte_handler_hits RD;
+volatile uint32_t vf3_rte_saved_spc RD;
+volatile uint32_t vf3_rte_saved_ssr RD;
+volatile uint32_t vf3_rte_saved_sgr RD;
+volatile uint32_t vf3_rte_saved_expevt RD;
+volatile uint32_t vf3_rte_handler_marker RD;
 volatile uint32_t vf3_exception_stack_top RD = 0x8d0f0000u;
 /* Persistent resident stack: retail startup may overwrite the low KOS BSS. */
 static uint8_t vf3_resident_exception_stack[4096] RD __attribute__((aligned(16)));
@@ -501,4 +507,27 @@ RT void vf3_diag_exception_display(void) {
     /* Use the isolated MMIO-derived renderer proven by the v197 probe. */
     vf3_diag_exception_draw_once();
     for(;;) __asm__ volatile("nop");
+}
+
+extern void vf3_exception_rte_entry(void) __asm__("_vf3_exception_rte_entry");
+
+/* Install the general-exception vector stub, targeting the RTE handler. */
+RT uint32_t vf3_diag_prepare_rte(void) {
+    volatile uint16_t *general=(volatile uint16_t *)(uintptr_t)VEC_GENERAL;
+    volatile uint32_t *general_target=(volatile uint32_t *)(uintptr_t)(VEC_GENERAL+8u);
+    vf3_exception_stack_top=(uint32_t)(uintptr_t)
+        (vf3_resident_exception_stack+sizeof(vf3_resident_exception_stack));
+    vf3_rte_handler_hits=0u;
+    vf3_rte_saved_spc=0u;
+    vf3_rte_saved_ssr=0u;
+    vf3_rte_saved_sgr=0u;
+    vf3_rte_saved_expevt=0u;
+    vf3_rte_handler_marker=0u;
+    general[0]=0xd001u; general[1]=0x402bu;
+    general[2]=0x0009u; general[3]=0x0009u;
+    *general_target=(uint32_t)(uintptr_t)vf3_exception_rte_entry;
+    if(general[0]!=0xd001u || general[1]!=0x402bu ||
+       *general_target!=(uint32_t)(uintptr_t)vf3_exception_rte_entry) return 0u;
+    vf3_diag_invalidate_vector_cache(0x8c00f500u);
+    return 1u;
 }
