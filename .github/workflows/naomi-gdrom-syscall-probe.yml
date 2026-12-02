@@ -767,8 +767,8 @@ jobs:
           print("\n".join(report))
           PY
 
-      - name: Build standalone descriptor-loaded VF3 native bootstrap
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+      - name: Build standalone descriptor-loaded VF3 native bootstrap (disabled; replaced by KOS handoff)
+        if: false
         env:
           KOS_BASE: ${{ github.workspace }}/kos
           KOS_CC_BASE: ${{ github.workspace }}/.toolchain/sh-elf
@@ -846,8 +846,8 @@ jobs:
           path: vf3-compact-map-base/*
           if-no-files-found: error
 
-      - name: Upload native descriptor-loaded bootstrap base package
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+      - name: Upload native descriptor-loaded bootstrap base package (disabled)
+        if: false
         uses: actions/upload-artifact@v4
         with:
           name: vf3-naomi-native-bootstrap-base-v${{ github.run_number }}
@@ -882,7 +882,7 @@ jobs:
           KOS_BASE: ${{ github.workspace }}/kos
           KOS_CC_BASE: ${{ github.workspace }}/.toolchain/sh-elf
         run: |
-          set -euo pipefail
+          set -eo pipefail
           export KOS_SUBARCH=naomi
           . "$KOS_BASE/environ.sh"
           export KOS_INC_PATHS_CPP=""
