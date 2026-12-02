@@ -268,9 +268,10 @@ void native_start(void)
         const uint32_t runtime_sr = 0x400000f0u;
         __asm__ volatile("ldc %0,sr" : : "r"(runtime_sr) : "memory");
     }
-    draw_stage_marker(4u, 0u); /* protected runtime SR enabled */
-
+    /* This call paints the resident handoff screen, so place the fourth
+       checkpoint afterwards rather than letting it erase the progress strip. */
     ((resident_fn1_void)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_BEGIN)(0u);
+    draw_stage_marker(4u, 0u); /* protected runtime SR enabled */
     note(0x10u, VF3_RESIDENT_IMAGE_SIZE, 0u);
 
     if (!init_reference_g1_dma())
