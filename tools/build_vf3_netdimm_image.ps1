@@ -1,8 +1,6 @@
 param(
     [string]$AssetsPath = "",
 
-    [switch]$DownloadFromDropbox,
-
     [string]$OutputPath = ""
 )
 
@@ -37,16 +35,10 @@ else {
     throw "Expected exactly one native-bootstrap base ROM (preferred) or legacy compact base ROM in $root. Extract one complete base package and keep its files together."
 }
 
-if (-not [string]::IsNullOrWhiteSpace($AssetsPath) -and $DownloadFromDropbox) {
-    throw "Specify either -AssetsPath or -DownloadFromDropbox, not both."
-}
 if ([string]::IsNullOrWhiteSpace($AssetsPath)) {
-    $DownloadFromDropbox = $true
+    throw "Pass -AssetsPath with your local extracted VF3 asset folder or local .7z/.zip archive. This builder does not download assets."
 }
-$assetInput = $null
-if (-not $DownloadFromDropbox) {
-    $assetInput = Get-Item -LiteralPath $AssetsPath -ErrorAction Stop
-}
+$assetInput = Get-Item -LiteralPath $AssetsPath -ErrorAction Stop
 $python = Get-Command python -ErrorAction SilentlyContinue
 if (-not $python) {
     throw "Python 3 was not found. Install Python 3 and ensure the 'python' command is available in PowerShell."
@@ -69,26 +61,13 @@ $work = Join-Path ([System.IO.Path]::GetTempPath()) ("vf3-naomi-build-" + [guid]
 New-Item -ItemType Directory -Path $work | Out-Null
 
 try {
-    if ($DownloadFromDropbox) {
-        $assetsFullPath = Join-Path $work "downloaded-assets"
-        $downloader = Join-Path $root "tools/download_vf3_assets_from_dropbox.py"
-        Write-Host "Downloading and extracting the project's Dropbox asset pack..."
-        & python $downloader --manifest $manifest --output-dir $assetsFullPath --download-dropbox
-        if ($LASTEXITCODE -ne 0) {
-            throw "Dropbox asset download or extraction failed (exit $LASTEXITCODE)."
-        }
-    }
-    elseif ($assetInput.PSIsContainer) {
+    if ($assetInput.PSIsContainer) {
         $assetsFullPath = (Resolve-Path -LiteralPath $assetInput.FullName).Path
         Write-Host "Using already-extracted local assets: $assetsFullPath"
     }
     elseif ($assetInput.Extension -ieq ".zip") {
         $assetsFullPath = Join-Path $work "extracted-assets"
-        $downloader = Join-Path $root "tools/download_vf3_assets_from_dropbox.py"
-        & python $downloader --manifest $manifest --output-dir $assetsFullPath --zip $assetInput.FullName
-        if ($LASTEXITCODE -ne 0) {
-            throw "ZIP extraction failed (exit $LASTEXITCODE)."
-        }
+        Expand-Archive -LiteralPath $assetInput.FullName -DestinationPath $assetsFullPath -Force
     }
     elseif ($assetInput.Extension -ieq ".7z") {
         $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue
@@ -121,7 +100,7 @@ try {
         }
     }
     else {
-        throw "AssetsPath must be either an extracted assets folder or a local .7z archive: $AssetsPath"
+        throw "AssetsPath must be an extracted assets folder or a local .7z/.zip archive: $AssetsPath"
     }
 
     $payload = Join-Path $work "vf3-netdimm-306mb.payload"
