@@ -5,15 +5,10 @@ KOS_INIT_FLAGS(INIT_DEFAULT);
 
 extern uint32_t vf3_gd_install(void);
 extern uint32_t vf3_gd_diag_prepare_rte(void);
+extern uint32_t vf3_gd_diag_check_rte(uint32_t expected_sp, uint32_t expected_spc);
 extern void vf3_exception_rte_trigger(void);
 extern char vf3_exception_rte_resume_pc;
 
-volatile uint32_t vf3_rte_handler_hits;
-volatile uint32_t vf3_rte_saved_spc;
-volatile uint32_t vf3_rte_saved_ssr;
-volatile uint32_t vf3_rte_saved_sgr;
-volatile uint32_t vf3_rte_saved_expevt;
-volatile uint32_t vf3_rte_handler_marker;
 volatile uint32_t vf3_rte_expected_sp;
 volatile uint32_t vf3_rte_resume_marker;
 
@@ -90,12 +85,10 @@ int main(void)
         "ldc %1, sr\n\t"
         : : "r"(old_vbr), "r"(old_sr) : "memory");
 
-    pass = vf3_rte_handler_hits == 1u &&
-           vf3_rte_handler_marker == 0x52544531u &&
-           vf3_rte_resume_marker == 0x52544532u &&
-           vf3_rte_saved_expevt == 0x00000160u &&
-           vf3_rte_saved_spc == (uint32_t)(uintptr_t)&vf3_exception_rte_resume_pc &&
-           vf3_rte_saved_sgr == vf3_rte_expected_sp;
+    uint32_t resident_checks = vf3_gd_diag_check_rte(
+        vf3_rte_expected_sp,
+        (uint32_t)(uintptr_t)&vf3_exception_rte_resume_pc);
+    pass = resident_checks == 0x1fu && vf3_rte_resume_marker == 0x52544532u;
     show_result(pass);
     return 0;
 }
