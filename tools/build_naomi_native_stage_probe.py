@@ -26,7 +26,7 @@ def build(bootstrap: Path, naomibintool: Path, output: Path,
 
     payload = bytearray(PREFIX_BYTES + len(code))
     payload[PREFIX_BYTES:] = code
-    payload.extend(b"\\0" * ((-len(payload)) % SECTOR_BYTES))
+    payload.extend(b"\0" * ((-len(payload)) % SECTOR_BYTES))
     payload_output.parent.mkdir(parents=True, exist_ok=True)
     payload_output.write_bytes(payload)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -72,7 +72,7 @@ def build(bootstrap: Path, naomibintool: Path, output: Path,
                      "board initialization", "GD-ROM bridge", "retail executable"],
         "expected_display": "blue 640x480 background with white and green rectangles",
     }
-    output.with_suffix(".build.json").write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+    output.with_suffix(".build.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
     return report
 
