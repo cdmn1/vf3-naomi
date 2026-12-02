@@ -6,6 +6,8 @@ on:
     paths:
       - "tests/naomi_gdrom_syscall_probe/**"
       - "tests/naomi_fb_probe/**"
+      - "tests/naomi_gdrom_syscall_probe/native_stage_probe.c"
+      - "tools/build_naomi_native_stage_probe.py"
       - "tools/pack_vf3_assets.py"
       - "tools/generate_vf3_asset_map_header.py"
       - "tools/append_vf3_assets_to_naomi_rom.py"
@@ -505,6 +507,15 @@ jobs:
           BUILD_VERSION="$BUILD_VERSION" make -C tests/naomi_gdrom_syscall_probe rom
           SECOND_SIZE="$(stat -c '%s' "$ROM")"
           test "$FIRST_SIZE" = "$SECOND_SIZE"
+
+          # Isolate native descriptor entry + raw PVR startup, omitting every
+          # resident/vector/board/GD-ROM operation from the full bootstrap.
+          BUILD_VERSION="v${GITHUB_RUN_NUMBER}" make -C tests/naomi_gdrom_syscall_probe native-stage-rom
+          STAGE_ROM="tests/naomi_gdrom_syscall_probe/vf3_naomi_native_stage_probe-v${GITHUB_RUN_NUMBER}.bin"
+          test -s "$STAGE_ROM"
+          mkdir -p native-stage-probe
+          cp "$STAGE_ROM" native-stage-probe/
+          cp "${STAGE_ROM%.bin}.build.json" native-stage-probe/BUILD_INFO.json
           mkdir -p vf3-assetmap-build
           cp "$ROM" "vf3-assetmap-build/vf3-naomi-assetmap-base-v${GITHUB_RUN_NUMBER}.bin"
           cp tests/naomi_gdrom_syscall_probe/vf3_asset_map.h vf3-assetmap-build/
@@ -812,6 +823,14 @@ jobs:
         with:
           name: vf3-naomi-native-bootstrap-base-v${{ github.run_number }}
           path: vf3-native-bootstrap/*
+          if-no-files-found: error
+
+      - name: Upload minimal native-entry PVR isolation probe
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vf3-naomi-native-stage-probe-v${{ github.run_number }}
+          path: native-stage-probe/*
           if-no-files-found: error
 
       - name: Upload full-manifest-offset GD-ROM diagnostic
