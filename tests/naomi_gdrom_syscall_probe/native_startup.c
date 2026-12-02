@@ -98,7 +98,7 @@ static void draw_stage_marker(uint32_t completed, uint32_t failed_slot)
             color = 0xf800u;
         else if (slot < completed)
             color = 0x07e0u;
-        for (uint32_t y = 160u; y < 184u; ++y)
+        for (uint32_t y = 300u; y < 324u; ++y)
             for (uint32_t x = 16u + slot * 36u; x < 44u + slot * 36u; ++x)
                 fb[y * 640u + x] = color;
     }
