@@ -17,7 +17,7 @@ locally by the supplied PowerShell script.
    ```
 
    `AssetsPath` must point to the extracted retail VF3tb USA asset folder.
-   A local `.7z` archive is also accepted when 7-Zip is installed.
+   A local `.7z` archive is also accepted when 7-Zip is installed. The builder does not download or upload your game assets.
 4. The script validates the files against the checked-in manifest, appends
    the packed asset payload at the exact sector-aligned address compiled into
    the resident GD-ROM bridge, and writes a versioned
