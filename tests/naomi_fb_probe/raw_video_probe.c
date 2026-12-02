@@ -67,13 +67,24 @@ static void init_native_video(void) {
     REG32(PVR_FB_CFG_1) |= 1u;
 }
 
+static void delay_without_scheduler(void) {
+    for (volatile uint32_t i = 0; i < 5000000u; ++i)
+        __asm__ volatile("nop");
+}
 
 __attribute__((noreturn, noinline))
 void vf3_after_stack_switch(void) {
+    /*
+     * Do not call thd_sleep() or any KOS scheduler service after replacing
+     * r15: the scheduler still owns the original KOS thread stack. The
+     * v382 green checkpoint proved execution reached this function, but its
+     * thd_sleep() was an invalid operation on the replacement stack.
+     */
     draw_frame(0x07e0u); /* Green: native temporary stack is active. */
-    thd_sleep(1000);
+    delay_without_scheduler();
+
     __asm__ volatile("ldc %0,vbr" : : "r"(0x8c00f400u) : "memory");
-    draw_frame(0xffe0u); /* Yellow: native VBR value has been installed. */
+    draw_frame(0xffe0u); /* Yellow: VBR write completed; C code continued. */
     for (;;) __asm__ volatile("nop");
 }
 
