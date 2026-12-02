@@ -19,8 +19,8 @@ $(TARGET): main.c
 	kos-cc -O2 -Wall -Wextra -o $@ $<
 $(ROM): $(TARGET)
 	$(KOS_BASE)/utils/naomibintool/naomibintool build $@ -d "CDMN" -t "VF3 FB $(BUILD_VERSION)" -e $(TARGET)
-$(RAW_TARGET): raw_video_probe.c
-	kos-cc -O2 -Wall -Wextra -o $@ $<
+$(RAW_TARGET): raw_video_probe.c raw_video_probe.S
+	kos-cc -O2 -Wall -Wextra -o $@ raw_video_probe.c raw_video_probe.S
 $(RAW_ROM): $(RAW_TARGET)
 	$(KOS_BASE)/utils/naomibintool/naomibintool build $@ -d "CDMN" -t "VF3 RAW $(BUILD_VERSION)" -e $(RAW_TARGET)
 include $(KOS_BASE)/Makefile.rules
