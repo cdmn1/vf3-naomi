@@ -67,13 +67,24 @@ static void init_native_video(void) {
     REG32(PVR_FB_CFG_1) |= 1u;
 }
 
+extern void vf3_switch_to_native_stack(void) __attribute__((noreturn));
+
+__attribute__((noreturn, noinline))
+void vf3_after_stack_switch(void) {
+    draw_frame(0x07e0u); /* Green: native temporary stack is active. */
+    thd_sleep(1000);
+    __asm__ volatile("ldc %0,vbr" : : "r"(0x8c00f400u) : "memory");
+    draw_frame(0xffe0u); /* Yellow: native VBR value has been installed. */
+    for (;;) __asm__ volatile("nop");
+}
+
 int main(void) {
     pvr_init_defaults();
-    draw_frame(0x5c00u);
+    draw_frame(0x5c00u); /* Red-tinted: verified KOS handoff. */
     thd_sleep(1000);
     __asm__ volatile("ldc %0,sr" : : "r"(0x500000f0u) : "memory");
     init_native_video();
-    draw_frame(0x001fu);
-    for (;;) __asm__ volatile("nop");
-    return 0;
+    draw_frame(0x001fu); /* Blue: raw PVR mode works before transition. */
+    thd_sleep(1000);
+    vf3_switch_to_native_stack();
 }
