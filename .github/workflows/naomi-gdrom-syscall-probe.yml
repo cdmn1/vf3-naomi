@@ -265,6 +265,35 @@ jobs:
           cp "vf3-entry-handoff-probe/vf3_naomi_entry_handoff_probe-v${GITHUB_RUN_NUMBER}.build.json" \
             vf3-entry-handoff-probe/BUILD_INFO.json
 
+          # Exercise the same raw PVR mode sequence from the known-good KOS
+          # descriptor wrapper and KOS stack, excluding native prefix/stack setup.
+          BUILD_VERSION="v${GITHUB_RUN_NUMBER}" make -C tests/naomi_fb_probe raw-rom
+          RAW_ROM="tests/naomi_fb_probe/vf3_naomi_raw_video_probe-v${GITHUB_RUN_NUMBER}.bin"
+          APP_BYTES="$(($(stat -c '%s' "$RAW_ROM") - 4096))"
+          "$KOS_CC_BASE/bin/sh-elf-gcc" -m4-single -x assembler-with-cpp \
+            -DAPP_BYTES="$APP_BYTES" -c tests/naomi_fb_probe/native_entry_wrapper.S \
+            -o /tmp/vf3-raw-video-entry-wrapper.o
+          "$KOS_CC_BASE/bin/sh-elf-ld" -T tests/naomi_fb_probe/native_entry_wrapper.ld \
+            -o /tmp/vf3-raw-video-entry-wrapper.elf /tmp/vf3-raw-video-entry-wrapper.o
+          "$KOS_CC_BASE/bin/sh-elf-objcopy" -O binary /tmp/vf3-raw-video-entry-wrapper.elf \
+            /tmp/vf3-raw-video-entry-wrapper.bin
+          python3 tools/build_naomi_entry_handoff_probe.py \
+            --pvr-rom "$RAW_ROM" \
+            --stub /tmp/vf3-raw-video-entry-wrapper.bin \
+            --naomibintool "$KOS_BASE/utils/naomibintool/naomibintool" \
+            --output "vf3-raw-video-handoff-probe/vf3_naomi_raw_video_handoff_probe-v${GITHUB_RUN_NUMBER}.bin" \
+            --payload-output /tmp/vf3-raw-video-handoff-payload.bin \
+            --version "v${GITHUB_RUN_NUMBER}"
+          cp "vf3-raw-video-handoff-probe/vf3_naomi_raw_video_handoff_probe-v${GITHUB_RUN_NUMBER}.build.json" \
+            vf3-raw-video-handoff-probe/BUILD_INFO.json
+
+      - name: Upload raw PVR setup through verified KOS handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: vf3-naomi-raw-video-handoff-probe-v${{ github.run_number }}
+          path: vf3-raw-video-handoff-probe/*
+          if-no-files-found: error
+
       - name: Upload standalone Naomi PVR display diagnostic
         uses: actions/upload-artifact@v4
         with:
