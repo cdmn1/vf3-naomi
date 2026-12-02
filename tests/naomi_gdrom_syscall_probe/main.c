@@ -32,6 +32,9 @@ static pvr_ptr_t font_texture;
 static int dma_pass, pio_bridge_pass, direct_match, bridge_match, status_pass;
 static uint32_t old_service, dma_status, dma_bytes, dma_request, pio_request;
 static int retail_load_pass, retail_sha_pass;
+static uint32_t direct_bad_index=0xffffffffu, direct_expected, direct_actual;
+static uint32_t bridge_bad_index=0xffffffffu, bridge_expected, bridge_actual;
+static uint16_t dma_end_offset_hi, dma_end_offset_lo;
 static const char *boot_stage = "KOS START";
 #define RETAIL_STAGE_P1 0x8d100000u
 #define RETAIL_STAGE_P2 0xad100000u
@@ -58,13 +61,23 @@ static void read_cart_pio(void)
         pio_words[i] = REG16(NAOMI_ROM_DATA);
 }
 
-static int compare_uncached(const uint16_t *expected, const uint8_t *buffer)
+static int compare_uncached(const uint16_t *expected, const uint8_t *buffer,
+                            uint32_t *bad_index, uint32_t *expected_word,
+                            uint32_t *actual_word)
 {
     const volatile uint16_t *actual =
         (const volatile uint16_t *)((uintptr_t)buffer | 0x20000000u);
-    for (unsigned i = 0; i < WORDS; ++i)
-        if (expected[i] != actual[i])
+    *bad_index = 0xffffffffu;
+    *expected_word = 0u;
+    *actual_word = 0u;
+    for (unsigned i = 0; i < WORDS; ++i) {
+        if (expected[i] != actual[i]) {
+            *bad_index = i;
+            *expected_word = expected[i];
+            *actual_word = actual[i];
             return 0;
+        }
+    }
     return 1;
 }
 
@@ -165,11 +178,18 @@ static void draw_screen(void)
     draw_text(32,256,status_pass?"GET_CMD_STAT COMPLETION: PASS":"GET_CMD_STAT COMPLETION: FAIL");
     snprintf(line,sizeof line,"DMA STATUS %08X  BYTES %u",(unsigned)dma_status,(unsigned)dma_bytes);
     draw_text(32,292,line);
-    snprintf(line,sizeof line,"OLD SERVICE VECTOR %08X",(unsigned)old_service);
+    if (direct_match)
+        snprintf(line,sizeof line,"DIRECT DATA: ALL %u WORDS MATCH",(unsigned)WORDS);
+    else
+        snprintf(line,sizeof line,"DIRECT DIFF %u PIO %04X DMA %04X",(unsigned)direct_bad_index,(unsigned)direct_expected,(unsigned)direct_actual);
     draw_text(32,328,line);
-    snprintf(line,sizeof line,"TEST FAD %u  CART OFFSET %08X",(unsigned)TEST_FAD,(unsigned)TEST_OFFSET);
+    if (bridge_match)
+        snprintf(line,sizeof line,"BRIDGE DATA: ALL %u WORDS MATCH",(unsigned)WORDS);
+    else
+        snprintf(line,sizeof line,"BRIDGE DIFF %u PIO %04X DMA %04X",(unsigned)bridge_bad_index,(unsigned)bridge_expected,(unsigned)bridge_actual);
     draw_text(32,364,line);
-    draw_text(32,388,"REFERENCE-STYLE NAOMI HANDOFF");
+    snprintf(line,sizeof line,"DMA END OFFSET %04X:%04X",(unsigned)dma_end_offset_hi,(unsigned)dma_end_offset_lo);
+    draw_text(32,388,line);
     draw_text(32,412,"NAOMI VBR VECTOR AREA: PRESERVED");
     draw_text(32,436,retail_load_pass?"RETAIL 1ST_READ LOAD: PASS":"RETAIL 1ST_READ LOAD: NOT VERIFIED");
     draw_text(32,460,retail_sha_pass?"1ST_READ SHA256: MATCH":"1ST_READ SHA256: NOT MATCHED");
@@ -210,14 +230,18 @@ int main(void)
        the bridge state with its own one-sector transfer. */
     dma_status = vf3_gd_last_dma_status();
     dma_bytes = vf3_gd_last_bytes();
-    direct_match = compare_uncached(pio_words,dma_buffer);
+    dma_end_offset_hi = REG16(0x005f700cu);
+    dma_end_offset_lo = REG16(0x005f7010u);
+    direct_match = compare_uncached(pio_words,dma_buffer,
+                                    &direct_bad_index,&direct_expected,&direct_actual);
     boot_stage = "DMAREAD TEST COMPLETE";
     draw_screen();
 
     boot_stage = "RUNNING PIOREAD BRIDGE TEST";
     draw_screen();
     run_pio_to_dma_bridge();
-    bridge_match = compare_uncached(pio_words,pio_bridge_buffer);
+    bridge_match = compare_uncached(pio_words,pio_bridge_buffer,
+                                    &bridge_bad_index,&bridge_expected,&bridge_actual);
     boot_stage = "PIOREAD TEST COMPLETE";
     draw_screen();
 
