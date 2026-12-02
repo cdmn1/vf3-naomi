@@ -125,8 +125,8 @@ static void stop_with_error(uint32_t stage, uint32_t error)
 {
     resident_note_fn fn = (resident_note_fn)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_NOTE_OPERATION;
     uint32_t slot = failed_stage_slot(stage);
-    draw_stage_marker(slot - 1u, slot);
     fn(0xeeu, stage, error, 0u);
+    draw_stage_marker(slot - 1u, slot);
     for (;;) __asm__ volatile("nop");
 }
 
