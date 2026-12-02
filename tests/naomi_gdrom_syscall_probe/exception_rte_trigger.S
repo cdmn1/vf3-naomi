@@ -14,8 +14,8 @@ _vf3_exception_rte_trigger:
     mov.l r0,@r1
 
     trapa #0x3f
-    .global vf3_exception_rte_resume_pc
-vf3_exception_rte_resume_pc:
+    .global _vf3_exception_rte_resume_pc
+_vf3_exception_rte_resume_pc:
     nop
 
     /* Reaching this store proves RTE resumed the interrupted instruction stream. */
@@ -26,7 +26,7 @@ vf3_exception_rte_resume_pc:
     nop
 
     .align 4
-.Lrte_expected_sp_ptr:  .long vf3_rte_expected_sp
-.Lrte_resume_marker_ptr:.long vf3_rte_resume_marker
-.Lrte_resume_value:     .long 0x52544532
+.Lrte_expected_sp_ptr:   .long _vf3_rte_expected_sp
+.Lrte_resume_marker_ptr: .long _vf3_rte_resume_marker
+.Lrte_resume_value:      .long 0x52544532
     .size _vf3_exception_rte_trigger,.-_vf3_exception_rte_trigger
