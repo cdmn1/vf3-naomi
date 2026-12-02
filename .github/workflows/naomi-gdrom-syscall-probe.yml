@@ -438,6 +438,29 @@ jobs:
           name: vf3-naomi-exception-vector-probe-v${{ github.run_number }}
           path: exception-vector-artifact/*
           if-no-files-found: error
+      - name: Package actual SH-4 RTE continuation probe
+        run: |
+          set -euo pipefail
+          mkdir -p exception-rte-artifact
+          ROM="vf3_naomi_exception_rte_probe-v${GITHUB_RUN_NUMBER}.bin"
+          cp "tests/naomi_gdrom_syscall_probe/${ROM}" exception-rte-artifact/
+          cat > exception-rte-artifact/BUILD_INFO.txt <<EOF
+          Target: Actual VBR-dispatched SH-4 TRAPA / RTE continuation diagnostic
+          Build version: v${GITHUB_RUN_NUMBER}
+          Execution: installs a dedicated resident general-exception vector handler, triggers TRAPA #0x3F, switches to the persistent resident exception stack, captures SPC/SSR/SGR/EXPEVT, restores R15 explicitly from SGR, and executes RTE
+          Return validation: the interrupted instruction stream must continue after TRAPA; handler marker, resume marker, saved SPC, saved SGR and EXPEVT are checked after return
+          Important: SH-4 RTE restores SPC and SSR but does not restore R15; the handler therefore restores R15 from SGR before RTE
+          Expected PASS: blue background with white upper-left and green lower rectangles
+          Expected FAIL: red background with white upper-left and yellow lower rectangles
+          Excludes: retail executable and commercial game assets
+          EOF
+
+      - name: Upload actual SH-4 RTE continuation probe
+        uses: actions/upload-artifact@v4
+        with:
+          name: vf3-naomi-exception-rte-probe-v${{ github.run_number }}
+          path: exception-rte-artifact/*
+          if-no-files-found: error
       - name: Validate and upload GD-ROM syscall bridge ROM
         if: github.event_name == 'workflow_dispatch'
         env:
