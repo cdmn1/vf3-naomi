@@ -299,8 +299,22 @@ void native_start(void)
     draw_stage_marker(9u, 0u); /* real retail executable loaded and hashed */
 
     copy_retail_to_entry();
+
+    /*
+     * v412 entry-reachability probe:
+     * Replace only the first instruction in the in-memory copy with
+     * TRAPA #0x3F. The source 1ST_READ.BIN and its verified SHA-256 remain
+     * untouched. If the CPU reaches 0x8C010000, the already-installed
+     * resident general-exception handler must capture SPC=0x8C010002 and
+     * EXPEVT=0x00000160, then render its red/white/green diagnostic screen.
+     * If the ten green blocks remain visible, the first retail instruction
+     * was not reached (or exception dispatch failed before the handler).
+     */
+    REG16(0xac010000u) = 0xc33fu; /* SH-4 TRAPA #0x3F */
+    invalidate_code(RETAIL_DEST_P1, 32u);
+
     note(0x60u, RETAIL_DEST_P1, VF3_RETAIL_EXEC_BYTES);
-    draw_stage_marker(10u, 0u); /* executable copied to its entry address */
+    draw_stage_marker(10u, 0u); /* executable copied; entry trap armed */
 
     vf3_native_enter_retail();
 }
