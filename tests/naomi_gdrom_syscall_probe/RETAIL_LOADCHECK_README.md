@@ -7,8 +7,21 @@ and Windows packing helpers. It does not contain the commercial game payload.
 
 1. Extract the compact-map-base ZIP from the GitHub Actions artifact.
 2. Open PowerShell in the extracted package folder.
-3. Pass either your local original `.7z` archive or the folder containing its
-   extracted files:
+3. The simplest route is to run the builder with no arguments. It downloads the
+   project's existing shared Dropbox asset ZIP and extracts only the 411 files
+   listed in the manifest:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope Process Bypass
+   .\build_vf3_netdimm_image.ps1
+   ```
+
+   The Dropbox ZIP is the same user-supplied asset pack already used by the
+   project's CI packaging check. The download stays on your PC; no game assets
+   are uploaded to GitHub or included in the base artifact.
+
+4. Alternatively, pass a local original `.7z` archive, a ZIP archive, or the
+   folder containing its extracted files:
 
    ```powershell
    Set-ExecutionPolicy -Scope Process Bypass
