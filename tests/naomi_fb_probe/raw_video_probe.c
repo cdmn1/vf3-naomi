@@ -68,6 +68,15 @@ static void init_native_video(void) {
 }
 
 
+__attribute__((noreturn, noinline))
+void vf3_after_stack_switch(void) {
+    draw_frame(0x07e0u); /* Green: native temporary stack is active. */
+    thd_sleep(1000);
+    __asm__ volatile("ldc %0,vbr" : : "r"(0x8c00f400u) : "memory");
+    draw_frame(0xffe0u); /* Yellow: native VBR value has been installed. */
+    for (;;) __asm__ volatile("nop");
+}
+
 int main(void) {
     pvr_init_defaults();
     draw_frame(0x5c00u); /* Red-tinted: verified KOS handoff. */
@@ -76,21 +85,13 @@ int main(void) {
     init_native_video();
     draw_frame(0x001fu); /* Blue: raw PVR mode works before transition. */
     thd_sleep(1000);
-    {
-        void *target = &&after_stack_switch;
-        uint32_t native_stack = 0x8c00f400u;
-        __asm__ volatile(
-            "mov %1,r15\n\t"
-            "jmp @%0\n\t"
-            "nop"
-            : : "r"(target), "r"(native_stack) : "memory"
-        );
-        __builtin_unreachable();
-    }
-after_stack_switch:
-    draw_frame(0x07e0u); /* Green: native temporary stack is active. */
-    thd_sleep(1000);
-    __asm__ volatile("ldc %0,vbr" : : "r"(0x8c00f400u) : "memory");
-    draw_frame(0xffe0u); /* Yellow: native VBR value has been installed. */
-    for (;;) __asm__ volatile("nop");
+    void (*target)(void) = vf3_after_stack_switch;
+    uint32_t native_stack = 0x8c00f400u;
+    __asm__ volatile(
+        "mov %1,r15\n\t"
+        "jmp @%0\n\t"
+        "nop"
+        : : "r"(target), "r"(native_stack) : "memory"
+    );
+    __builtin_unreachable();
 }
