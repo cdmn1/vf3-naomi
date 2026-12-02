@@ -443,12 +443,17 @@ RT void vf3_diag_exception_draw_once(void) {
     uint32_t height=((size>>10)&0x3ffu)+1u;
     if(mode>1u || width<160u || height<120u) return;
     if(*(volatile uint32_t *)(uintptr_t)ILCFG & 0x10u) height*=2u;
+
+    /* Publish the live geometry for the resident text/hex drawing helpers. */
+    screen_w=width;
+    screen_h=height;
+    screen_pm=mode;
+
     volatile uint16_t *raw=(volatile uint16_t *)(uintptr_t)(VRAM|(base&0x007fffffu));
     uint16_t red=(mode==0u)?0x7c00u:0xf800u;
     uint16_t white=(mode==0u)?0x7fffu:0xffffu;
     uint16_t green=(mode==0u)?0x03e0u:0x07e0u;
 
-    /* Use only local MMIO-derived geometry and raw framebuffer writes. */
     for(uint32_t y=0u;y<height;y++)
         for(uint32_t x=0u;x<width;x++)
             raw[y*width+x]=red;
@@ -460,6 +465,36 @@ RT void vf3_diag_exception_draw_once(void) {
     for(uint32_t y=44u;y<68u;y++)
         for(uint32_t x=8u;x<56u;x++)
             raw[y*width+x]=green;
+
+    /*
+     * v387: display the values captured by exception_entry.S.
+     * Each row is label + eight hexadecimal digits, read only after the
+     * stack switch and privileged-register stores have completed.
+     */
+    uint32_t y=82u;
+    uint16_t c=rgb(255,255,255);
+    text(8u,y,l_spc,1u,c);
+    exception_draw_value(raw,80u,y-2u,vf3_exception_info.spc,c);
+
+    y+=22u; c=rgb(120,200,255);
+    text(8u,y,l_ssr,1u,c);
+    exception_draw_value(raw,80u,y-2u,vf3_exception_info.ssr,c);
+
+    y+=22u; c=rgb(255,220,80);
+    text(8u,y,l_sgr,1u,c);
+    exception_draw_value(raw,80u,y-2u,vf3_exception_info.sgr,c);
+
+    y+=22u; c=rgb(120,255,160);
+    text(8u,y,l_expevt,1u,c);
+    exception_draw_value(raw,80u,y-2u,vf3_exception_info.expevt,c);
+
+    y+=22u; c=rgb(255,160,120);
+    text(8u,y,l_tea,1u,c);
+    exception_draw_value(raw,80u,y-2u,vf3_exception_info.tea,c);
+
+    y+=22u; c=rgb(220,180,255);
+    text(8u,y,l_sr,1u,c);
+    exception_draw_value(raw,80u,y-2u,vf3_exception_info.sr,c);
 }
 
 RT void vf3_diag_exception_display(void) {
