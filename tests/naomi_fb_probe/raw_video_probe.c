@@ -2,22 +2,6 @@
 #include <dc/pvr.h>
 #include <stdint.h>
 
-__asm__(
-    ".section .text\n"
-    ".align 2\n"
-    ".global vf3_switch_to_native_stack\n"
-    ".type vf3_switch_to_native_stack,@function\n"
-    "vf3_switch_to_native_stack:\n"
-    "mov.l 1f,r15\n"
-    "mov.l 2f,r0\n"
-    "jmp @r0\n"
-    "nop\n"
-    ".align 2\n"
-    "1: .long 0x8c00f400\n"
-    "2: .long vf3_after_stack_switch\n"
-    ".size vf3_switch_to_native_stack,.-vf3_switch_to_native_stack\n"
-);
-
 KOS_INIT_FLAGS(INIT_DEFAULT);
 #define REG32(a) (*(volatile uint32_t *)(uintptr_t)(a))
 #define PVR_FB_CFG_1 0xa05f8044u
@@ -83,8 +67,6 @@ static void init_native_video(void) {
     REG32(PVR_FB_CFG_1) |= 1u;
 }
 
-extern void vf3_switch_to_native_stack(void) __attribute__((noreturn));
-
 __attribute__((noreturn, noinline))
 void vf3_after_stack_switch(void) {
     draw_frame(0x07e0u); /* Green: native temporary stack is active. */
@@ -102,5 +84,15 @@ int main(void) {
     init_native_video();
     draw_frame(0x001fu); /* Blue: raw PVR mode works before transition. */
     thd_sleep(1000);
-    vf3_switch_to_native_stack();
+    __asm__ volatile(
+        "mov.l 1f,r15\\n"
+        "mov.l 2f,r0\\n"
+        "jmp @r0\\n"
+        "nop\\n"
+        ".align 2\\n"
+        "1: .long 0x8c00f400\\n"
+        "2: .long vf3_after_stack_switch\\n"
+        : : : "r0", "memory"
+    );
+    __builtin_unreachable();
 }
