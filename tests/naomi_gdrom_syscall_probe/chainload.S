@@ -305,11 +305,15 @@ vf3_gd_chainload_legacy_p2:
     mov.l r4,@-r15
     mov.l r5,@-r15
     mov.l r6,@-r15
+    mov.l r12,@-r15
+    mov.l r13,@-r15
     stc sr,r0
     mov.l r0,@-r15
     VF3_RAW_MARK .Lretail_stage1_offset, .Lretail_stage1_yellow_1555, .Lretail_stage1_yellow_565, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
     mov.l @r15+,r0
     ldc r0,sr
+    mov.l @r15+,r13
+    mov.l @r15+,r12
     mov.l @r15+,r6
     mov.l @r15+,r5
     mov.l @r15+,r4
@@ -339,6 +343,8 @@ vf3_gd_chainload_legacy_p2:
     mov.l r4,@-r15
     mov.l r5,@-r15
     mov.l r6,@-r15
+    mov.l r12,@-r15
+    mov.l r13,@-r15
     stc sr,r0
     mov.l r0,@-r15
     VF3_RAW_MARK .Lretail_stage2_offset, .Lretail_stage2_orange_1555, .Lretail_stage2_orange_565, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
@@ -353,6 +359,8 @@ vf3_gd_chainload_legacy_p2:
     mov.l @r15,r0
     ldc r0,sr
     mov.l @r15+,r0
+    mov.l @r15+,r13
+    mov.l @r15+,r12
     mov.l @r15+,r6
     mov.l @r15+,r5
     mov.l @r15+,r4
@@ -473,8 +481,8 @@ vf3_gd_chainload_legacy_p2:
 .Lretail_stage2_call3_original_offset: .long 0x00000a84
 
     .align 4
-.Lretail_stage1_offset: .long 1088
-.Lretail_stage2_offset: .long 1152
+.Lretail_stage1_offset: .long 0x0005dc20
+.Lretail_stage2_offset: .long 0x0005dc68
 .Lretail_stage1_yellow_1555: .long 0x7fe0
 .Lretail_stage1_yellow_565:  .long 0xffe0
 .Lretail_stage2_orange_1555: .long 0x7e00
