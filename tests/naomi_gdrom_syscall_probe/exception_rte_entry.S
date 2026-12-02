@@ -48,12 +48,12 @@ _vf3_exception_rte_entry:
 
     .align 4
 .Lrte_stack_top_ptr: .long _vf3_exception_stack_top
-.Lrte_hit_ptr:       .long vf3_rte_handler_hits
-.Lrte_spc_ptr:       .long vf3_rte_saved_spc
-.Lrte_ssr_ptr:       .long vf3_rte_saved_ssr
-.Lrte_sgr_ptr:       .long vf3_rte_saved_sgr
-.Lrte_expevt_ptr:    .long vf3_rte_saved_expevt
+.Lrte_hit_ptr:       .long _vf3_rte_handler_hits
+.Lrte_spc_ptr:       .long _vf3_rte_saved_spc
+.Lrte_ssr_ptr:       .long _vf3_rte_saved_ssr
+.Lrte_sgr_ptr:       .long _vf3_rte_saved_sgr
+.Lrte_expevt_ptr:    .long _vf3_rte_saved_expevt
 .Lrte_expevt_reg:    .long 0xff000024
-.Lrte_marker_ptr:    .long vf3_rte_handler_marker
+.Lrte_marker_ptr:    .long _vf3_rte_handler_marker
 .Lrte_marker_value:  .long 0x52544531
     .size _vf3_exception_rte_entry,.-_vf3_exception_rte_entry
