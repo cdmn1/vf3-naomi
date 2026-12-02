@@ -16,6 +16,7 @@ FUNCTIONS = {
     "VF3_RESIDENT_ADDR_CHAINLOAD": "vf3_gd_chainload",
     "VF3_RESIDENT_ADDR_DIAG_PREPARE": "vf3_diag_prepare",
     "VF3_RESIDENT_ADDR_DIAG_PREPARE_RTE": "vf3_diag_prepare_rte",
+    "VF3_RESIDENT_ADDR_DIAG_CHECK_RTE": "vf3_diag_check_rte",
     "VF3_RESIDENT_ADDR_DIAG_SET_EXCEPTION_STACK": "vf3_diag_set_exception_stack",
     "VF3_RESIDENT_ADDR_DIAG_BEGIN": "vf3_diag_begin",
     "VF3_RESIDENT_ADDR_DIAG_INSTALL_EXCEPTION_MONITOR": "vf3_diag_install_exception_monitor",
