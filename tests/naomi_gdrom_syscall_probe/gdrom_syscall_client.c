@@ -71,6 +71,13 @@ uint32_t vf3_gd_diag_prepare(uint32_t width, uint32_t height, uint32_t pixel_mod
     return ((resident_fn3)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_PREPARE)(width, height, pixel_mode);
 }
 
+uint32_t vf3_gd_diag_prepare_rte(void)
+{
+    if (load_resident_image() != 0)
+        return 0u;
+    return ((resident_fn0)(uintptr_t)VF3_RESIDENT_ADDR_DIAG_PREPARE_RTE)();
+}
+
 uint32_t vf3_gd_diag_set_exception_stack(uint32_t stack_top)
 {
     if (load_resident_image() != 0)
