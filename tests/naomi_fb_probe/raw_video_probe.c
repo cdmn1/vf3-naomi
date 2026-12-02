@@ -85,13 +85,13 @@ int main(void) {
     draw_frame(0x001fu); /* Blue: raw PVR mode works before transition. */
     thd_sleep(1000);
     __asm__ volatile(
-        "mov.l 1f,r15\\n"
-        "mov.l 2f,r0\\n"
-        "jmp @r0\\n"
-        "nop\\n"
-        ".align 2\\n"
-        "1: .long 0x8c00f400\\n"
-        "2: .long vf3_after_stack_switch\\n"
+        "mov.l 1f,r15\n"
+        "mov.l 2f,r0\n"
+        "jmp @r0\n"
+        "nop\n"
+        ".align 2\n"
+        "1: .long 0x8c00f400\n"
+        "2: .long vf3_after_stack_switch\n"
         : : : "r0", "memory"
     );
     __builtin_unreachable();
