@@ -80,8 +80,8 @@ int main(void) {
         void *target = &&after_stack_switch;
         uint32_t native_stack = 0x8c00f400u;
         __asm__ volatile(
-            "mov %1,r15\\n\\t"
-            "jmp @%0\\n\\t"
+            "mov %1,r15\n\t"
+            "jmp @%0\n\t"
             "nop"
             : : "r"(target), "r"(native_stack) : "memory"
         );
