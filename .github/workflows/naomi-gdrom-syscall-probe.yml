@@ -472,7 +472,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_vf3_asset_map_header.py' -v
           python3 -m unittest discover -s tests -p 'test_append_vf3_assets_to_naomi_rom.py' -v
           python3 -m unittest discover -s tests -p 'test_vf3_asset_map_from_manifest.py' -v
-          python3 -m py_compile
+          python3 -m py_compile tools/generate_vf3_asset_map_from_manifest.py tools/generate_vf3_asset_map_header.py tools/pack_vf3_assets.py tools/append_vf3_assets_to_naomi_rom.py
           python3 tools/generate_vf3_asset_map_from_manifest.py \
             --manifest docs/GDROM_DISC_FILE_MAP.csv \
             --output vf3-netdimm-306mb-map.json \
