@@ -485,22 +485,13 @@ RT void vf3_diag_exception_draw_once(void) {
      * Render raw hexadecimal glyphs only; this deliberately avoids the
      * resident font/rodata path that may have been disturbed by retail init.
      */
-    const uint32_t values[6]={
-        vf3_exception_info.spc,
-        vf3_exception_info.ssr,
-        vf3_exception_info.sgr,
-        vf3_exception_info.expevt,
-        vf3_exception_info.tea,
-        vf3_exception_info.sr
-    };
-    const uint16_t colors[6]={0xffffu,0x07ffu,0xffe0u,0x07e0u,0xfd20u,0xf81fu};
-    for(uint32_t row=0u;row<6u;row++) {
-        uint32_t y=92u+52u*row;
-        for(uint32_t py=0u;py<16u;py++)
-            for(uint32_t px=0u;px<16u;px++)
-                fb[(y+py)*640u+24u+px]=colors[row];
-        exception_draw_value(fb,64u,y,values[row],colors[row]);
-    }
+    /* Avoid compiler-emitted memcpy: this resident image has no libc. */
+    exception_draw_value(fb,64u,92u,vf3_exception_info.spc,0xffffu);
+    exception_draw_value(fb,64u,144u,vf3_exception_info.ssr,0x07ffu);
+    exception_draw_value(fb,64u,196u,vf3_exception_info.sgr,0xffe0u);
+    exception_draw_value(fb,64u,248u,vf3_exception_info.expevt,0x07e0u);
+    exception_draw_value(fb,64u,300u,vf3_exception_info.tea,0xfd20u);
+    exception_draw_value(fb,64u,352u,vf3_exception_info.sr,0xf81fu);
 }
 
 RT void vf3_diag_exception_display(void) {
