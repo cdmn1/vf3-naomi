@@ -512,6 +512,16 @@ RT void vf3_diag_exception_display(void) {
 extern void vf3_exception_rte_entry(void) __asm__("_vf3_exception_rte_entry");
 
 /* Install the general-exception vector stub, targeting the RTE handler. */
+RT uint32_t vf3_diag_check_rte(uint32_t expected_sp, uint32_t expected_spc) {
+    uint32_t result = 0u;
+    if (vf3_rte_handler_hits == 1u) result |= 1u << 0;
+    if (vf3_rte_handler_marker == 0x52544531u) result |= 1u << 1;
+    if (vf3_rte_saved_expevt == 0x00000160u) result |= 1u << 2;
+    if (vf3_rte_saved_spc == expected_spc) result |= 1u << 3;
+    if (vf3_rte_saved_sgr == expected_sp) result |= 1u << 4;
+    return result;
+}
+
 RT uint32_t vf3_diag_prepare_rte(void) {
     volatile uint16_t *general=(volatile uint16_t *)(uintptr_t)VEC_GENERAL;
     volatile uint32_t *general_target=(volatile uint32_t *)(uintptr_t)(VEC_GENERAL+8u);
