@@ -29,13 +29,15 @@ STACK_RENDER_TARGET = vf3_naomi_exception_stack_renderer_probe.elf
 STACK_RENDER_ROM = vf3_naomi_exception_stack_renderer_probe-$(BUILD_VERSION).bin
 VECTOR_TARGET = vf3_naomi_exception_vector_probe.elf
 VECTOR_ROM = vf3_naomi_exception_vector_probe-$(BUILD_VERSION).bin
+RTE_TARGET = vf3_naomi_exception_rte_probe.elf
+RTE_ROM = vf3_naomi_exception_rte_probe-$(BUILD_VERSION).bin
 COMMON_OBJS = gdrom_syscall_client.o resident_shim_blob.o syscalls.o
 OBJS = main.o retail_hash.o $(COMMON_OBJS)
 NAOMIBINTOOL ?= $(KOS_BASE)/utils/naomibintool/naomibintool
 native-rom: $(NATIVE_ROM)
 native-stage-rom: $(NATIVE_STAGE_ROM)
-all: $(TARGET) $(RENDERER_TARGET) $(ENTRY_TARGET) $(STACK_TARGET) $(CAPTURE_TARGET) $(STACK_RENDER_TARGET) $(VECTOR_TARGET)
-rom: $(ROM) $(RENDERER_ROM) $(ENTRY_ROM) $(STACK_ROM) $(CAPTURE_ROM) $(STACK_RENDER_ROM) $(VECTOR_ROM)
+all: $(TARGET) $(RENDERER_TARGET) $(ENTRY_TARGET) $(STACK_TARGET) $(CAPTURE_TARGET) $(STACK_RENDER_TARGET) $(VECTOR_TARGET) $(RTE_TARGET)
+rom: $(ROM) $(RENDERER_ROM) $(ENTRY_ROM) $(STACK_ROM) $(CAPTURE_ROM) $(STACK_RENDER_ROM) $(VECTOR_ROM) $(RTE_ROM)
 $(NAOMIBINTOOL):
 	$(MAKE) -C $(KOS_BASE)/utils/naomibintool CC=cc
 SH_ELF_BIN ?= $(KOS_CC_BASE)/bin
@@ -67,12 +69,18 @@ exception_capture_return_probe.o: exception_capture_return_probe.S
 exception_stack_renderer_probe.o: exception_stack_renderer_probe.S
 	kos-cc -c exception_stack_renderer_probe.S -o $@
 
-resident_shim.elf: gdrom_syscall_resident.o chainload.o reference_handoff.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
+exception_rte_entry.o: exception_rte_entry.S
+	kos-cc -c exception_rte_entry.S -o $@
+
+exception_rte_trigger.o: exception_rte_trigger.S
+	kos-cc -c exception_rte_trigger.S -o $@
+
+resident_shim.elf: gdrom_syscall_resident.o chainload.o reference_handoff.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o exception_rte_entry.o
 	$(SH_ELF_LD) -EL -e _vf3_gd_install \
 		--section-start=.vf3_resident_text=0x8D000000 \
 		--section-start=.vf3_resident_rodata=0x8D010000 \
 		--section-start=.vf3_resident_data=0x8D020000 \
-		-o $@ gdrom_syscall_resident.o chainload.o reference_handoff.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
+		-o $@ gdrom_syscall_resident.o chainload.o reference_handoff.o exception_diag.o exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o exception_rte_entry.o
 
 resident_shim.bin: resident_shim.elf
 	$(SH_ELF_OBJCOPY) -O binary --gap-fill=0x00 \
@@ -118,6 +126,12 @@ exception_vector_probe_main.o: exception_vector_probe_main.c
 
 $(VECTOR_TARGET): exception_vector_probe_main.o $(COMMON_OBJS)
 	kos-cc -o $(VECTOR_TARGET) exception_vector_probe_main.o $(COMMON_OBJS)
+
+exception_rte_probe_main.o: exception_rte_probe_main.c
+	kos-cc -c exception_rte_probe_main.c -o $@
+
+$(RTE_TARGET): exception_rte_probe_main.o exception_rte_trigger.o $(COMMON_OBJS)
+	kos-cc -o $(RTE_TARGET) exception_rte_probe_main.o exception_rte_trigger.o $(COMMON_OBJS)
 
 renderer_probe_main.o: renderer_probe_main.c
 	kos-cc -c renderer_probe_main.c -o $@
@@ -177,9 +191,11 @@ $(STACK_RENDER_ROM): $(STACK_RENDER_TARGET) $(NAOMIBINTOOL)
 	$(NAOMIBINTOOL) build $(STACK_RENDER_ROM) -d "CDMN" -t "VF3 STRNDR $(BUILD_VERSION)" -e $(STACK_RENDER_TARGET)
 $(VECTOR_ROM): $(VECTOR_TARGET) $(NAOMIBINTOOL)
 	$(NAOMIBINTOOL) build $(VECTOR_ROM) -d "CDMN" -t "VF3 VECTOR $(BUILD_VERSION)" -e $(VECTOR_TARGET)
+$(RTE_ROM): $(RTE_TARGET) $(NAOMIBINTOOL)
+	$(NAOMIBINTOOL) build $(RTE_ROM) -d "CDMN" -t "VF3 RTE $(BUILD_VERSION)" -e $(RTE_TARGET)
 include $(KOS_BASE)/Makefile.rules
 CFLAGS += -fno-jump-tables
 
 clean:
-	-rm -f $(TARGET) $(ROM) $(RENDERER_TARGET) $(RENDERER_ROM) $(ENTRY_TARGET) $(ENTRY_ROM) $(STACK_TARGET) $(STACK_ROM) $(CAPTURE_TARGET) $(CAPTURE_ROM) $(STACK_RENDER_TARGET) $(STACK_RENDER_ROM) $(VECTOR_TARGET) $(VECTOR_ROM) exception_vector_probe_main.o exception_stack_renderer_probe_main.o exception_capture_return_probe_main.o exception_entry_probe_main.o exception_stack_probe_main.o renderer_probe_main.o $(OBJS) retail_hash.o gdrom_syscall_resident.o chainload.o resident_shim.elf resident_shim.bin resident_offsets.h reference_handoff.o exception_diag.o native_entry.o native_startup.o native_enter_retail.o native_copy_retail.o $(NATIVE_ELF) $(NATIVE_BIN) $(NATIVE_PAYLOAD) $(NATIVE_ROM) $(NATIVE_STAGE_ELF) $(NATIVE_STAGE_BIN) $(NATIVE_STAGE_ROM) $(NATIVE_STAGE_BIN).payload native_stage_probe.o native_stage_probe.map native_bootstrap.map exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
+	-rm -f $(TARGET) $(ROM) $(RENDERER_TARGET) $(RENDERER_ROM) $(ENTRY_TARGET) $(ENTRY_ROM) $(STACK_TARGET) $(STACK_ROM) $(CAPTURE_TARGET) $(CAPTURE_ROM) $(STACK_RENDER_TARGET) $(STACK_RENDER_ROM) $(VECTOR_TARGET) $(VECTOR_ROM) $(RTE_TARGET) $(RTE_ROM) exception_rte_probe_main.o exception_rte_trigger.o exception_vector_probe_main.o exception_stack_renderer_probe_main.o exception_capture_return_probe_main.o exception_entry_probe_main.o exception_stack_probe_main.o renderer_probe_main.o $(OBJS) retail_hash.o gdrom_syscall_resident.o chainload.o resident_shim.elf resident_shim.bin resident_offsets.h reference_handoff.o exception_diag.o native_entry.o native_startup.o native_enter_retail.o native_copy_retail.o $(NATIVE_ELF) $(NATIVE_BIN) $(NATIVE_PAYLOAD) $(NATIVE_ROM) $(NATIVE_STAGE_ELF) $(NATIVE_STAGE_BIN) $(NATIVE_STAGE_ROM) $(NATIVE_STAGE_BIN).payload native_stage_probe.o native_stage_probe.map native_bootstrap.map exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
 .PHONY: all rom native-rom clean
