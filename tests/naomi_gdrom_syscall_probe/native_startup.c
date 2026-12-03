@@ -347,6 +347,15 @@ void native_start(void)
     copy_retail_to_entry();
 
     /*
+     * Add a one-shot marker to the retail first-stage transition. This only
+     * changes the in-RAM destination literal at 0xAC010024; the resident hook
+     * restores its original value (0xAC004000) before continuing. The retail
+     * asset on the NetDIMM image and its verified SHA-256 remain untouched.
+     */
+    ((resident_fn_void)(uintptr_t)VF3_RESIDENT_ADDR_INSTALL_RETAIL_STAGE1_TRACE)();
+    note(0x63u, 0xac010024u, 0xac004000u);
+
+    /*
      * v413: enter the byte-for-byte retail executable.
      * v412 proved that the CPU reaches 0x8C010000 and that the resident
      * exception monitor can capture the first-instruction TRAPA. Do not
