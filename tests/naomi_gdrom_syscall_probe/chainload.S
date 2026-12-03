@@ -59,21 +59,41 @@ _vf3_bios_font_vector:
     .endm
 
     /*
-     * Install a one-shot trace at the retail first-stage destination literal.
-     * The retail stub normally jumps to 0xAC004000 after copying its first
-     * stage. Our hook paints a visible marker, restores the original literal,
-     * and jumps to that exact original destination.
+     * Patch only the retail stub's final jump, after its first-stage copy has
+     * completed. Preserve r0 (the original 0xAC004000 destination) in r3,
+     * load the resident trace hook from the otherwise-unused 0x28 padding
+     * word, and jump to it. The source/end/destination literals at 0x1c/0x20/
+     * 0x24 remain byte-for-byte unchanged, so the retail copy loop is intact.
+     *
+     * SH-4 little-endian instruction words:
+     *   0x14: mov r0,r3
+     *   0x16: mov.l @(4,PC),r0  ; literal at 0x28
+     *   0x18: jmp @r0
+     *   0x1a: nop
      */
     .global vf3_install_retail_stage1_trace
     .type vf3_install_retail_stage1_trace,@function
 vf3_install_retail_stage1_trace:
-    mov.l .Ltrace_literal_addr,r0
-    mov.l .Lretail_stage1_hook_ptr,r1
-    mov.l r1,@r0
+    mov.l .Ltrace_patch_addr,r1
+    mov.l .Ltrace_patch_words,r2
+    mov #4,r3
+.Ltrace_patch_loop:
+    mov.w @r2+,r0
+    mov.w r0,@r1
+    add #2,r1
+    dt r3
+    bf .Ltrace_patch_loop
+    nop
+    mov.l .Ltrace_hook_literal_addr,r1
+    mov.l .Lretail_stage1_hook_ptr,r0
+    mov.l r0,@r1
     rts
     nop
     .align 4
-.Ltrace_literal_addr: .long 0xac010024
+.Ltrace_patch_addr: .long 0xac010014
+.Ltrace_patch_words: .word 0x6303,0xd004,0x402b,0x0009
+    .align 4
+.Ltrace_hook_literal_addr: .long 0xac010028
 .Lretail_stage1_hook_ptr: .long .Lretail_stage1_hook
     .size vf3_install_retail_stage1_trace,.-vf3_install_retail_stage1_trace
 
