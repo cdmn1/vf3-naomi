@@ -360,10 +360,11 @@ vf3_gd_chainload_legacy_p2:
     VF3_RAW_MARK .Lretail_stage1_offset, .Lretail_stage1_yellow_1555, .Lretail_stage1_yellow_565, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
 
     /*
-     * v471: move the checkpoint to the retail second-stage entry.
+     * v480: move the checkpoint to the first post-initialization milestone.
      *      * The previous first-stage checkpoint proved execution through 0xAC004026.
-     * Trap at the second-stage entry 0xAC004070 to verify that the retail
-     * trampoline at 0xAC004028 restores state and reaches the initializer.
+     * Trap after the first one-time startup routine returns. This checkpoint
+     * is at runtime 0xAC004174 (retail file offset 0x274), after the initial
+     * hardware setup calls and the routine at retail file offset 0x630.
      */
     sts.l pr,@-r15
     mov.l r0,@-r15
@@ -375,7 +376,7 @@ vf3_gd_chainload_legacy_p2:
     mov.l r6,@-r15
     mov.l r7,@-r15
     mov.l r8,@-r15
-    mov.l .Lretail_stage1_trapa_target_v479,r4
+    mov.l .Lretail_stage1_trapa_target_v480,r4
     mov.l .Lretail_stage1_trapa_word_v444,r0
     mov.w r0,@r4
     VF3_RAW_MARK .Lretail_stage1_written_offset_v445, .Lretail_stage1_cyan_1555_v445, .Lretail_stage1_cyan_565_v445, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
@@ -458,7 +459,7 @@ vf3_gd_chainload_legacy_p2:
 
     .align 4
 .Lretail_stage1_trapa_word_v444: .long 0x0000c33f
-.Lretail_stage1_trapa_target_v479: .long 0xac00407e
+.Lretail_stage1_trapa_target_v480: .long 0xac004174
 .Lretail_stage1_cache_real_ptr_v444: .long .Lretail_stage1_cache_sync_real_v444
 .Lretail_stage1_cache_sync_ptr_v444: .long .Lretail_stage1_cache_sync_v444
 .Lretail_stage1_cache_p2_mask_v444: .long 0xa0000000
