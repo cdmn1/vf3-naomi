@@ -360,10 +360,10 @@ vf3_gd_chainload_legacy_p2:
     VF3_RAW_MARK .Lretail_stage1_offset, .Lretail_stage1_yellow_1555, .Lretail_stage1_yellow_565, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
 
     /*
-     * v470: advance the relocated retail-code trap by one instruction.
-     * The previous checkpoint trapped at 0xAC004024; this one traps at
-     * 0xAC004026. TRAPA's saved SPC should be 0xAC004028 if the
-     * intervening instruction executes. BF is the non-delayed form (not BF/S).
+     * v471: move the checkpoint to the retail second-stage entry.
+     *      * The previous first-stage checkpoint proved execution through 0xAC004026.
+     * Trap at the second-stage entry 0xAC004070 to verify that the retail
+     * trampoline at 0xAC004028 restores state and reaches the initializer.
      */
     sts.l pr,@-r15
     mov.l r0,@-r15
@@ -458,7 +458,7 @@ vf3_gd_chainload_legacy_p2:
 
     .align 4
 .Lretail_stage1_trapa_word_v444: .long 0x0000c33f
-.Lretail_stage1_trapa_target_v470: .long 0xac004026
+.Lretail_stage1_trapa_target_v471: .long 0xac004070
 .Lretail_stage1_cache_real_ptr_v444: .long .Lretail_stage1_cache_sync_real_v444
 .Lretail_stage1_cache_sync_ptr_v444: .long .Lretail_stage1_cache_sync_v444
 .Lretail_stage1_cache_p2_mask_v444: .long 0xa0000000
