@@ -360,11 +360,11 @@ vf3_gd_chainload_legacy_p2:
     VF3_RAW_MARK .Lretail_stage1_offset, .Lretail_stage1_yellow_1555, .Lretail_stage1_yellow_565, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
 
     /*
-     * v460: advance the relocated retail-code trap by one instruction. Patch the
+     * v462: advance the relocated retail-code trap by one instruction. Patch the
      * known relocated destination directly, avoiding reconstruction of r3
-     * from the nested hook stack. The relocated destination checkpoint is 0xAC004018, two bytes beyond
+     * from the nested hook stack. The relocated destination checkpoint is 0xAC00401A, two bytes beyond
      * the v458 checkpoint. TRAPA's saved SPC should therefore be
-     * 0xAC00401A if the intervening instruction executes. BF is the non-delayed form (not BF/S).
+     * 0xAC00401C if the intervening instruction executes. BF is the non-delayed form (not BF/S).
      */
     sts.l pr,@-r15
     mov.l r0,@-r15
@@ -376,7 +376,7 @@ vf3_gd_chainload_legacy_p2:
     mov.l r6,@-r15
     mov.l r7,@-r15
     mov.l r8,@-r15
-    mov.l .Lretail_stage1_trapa_target_v460,r4
+    mov.l .Lretail_stage1_trapa_target_v462,r4
     mov.l .Lretail_stage1_trapa_word_v444,r0
     mov.w r0,@r4
     VF3_RAW_MARK .Lretail_stage1_written_offset_v445, .Lretail_stage1_cyan_1555_v445, .Lretail_stage1_cyan_565_v445, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
