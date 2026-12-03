@@ -81,7 +81,7 @@ vf3_install_retail_stage1_trace:
     mov.l .Ltrace_patch_wordpair2,r0
     mov.l r0,@r1
     mov.l .Ltrace_hook_literal_addr,r1
-    mov.l .Lretail_stage1_hook_ptr,r0
+    mov.l .Lretail_stage1_hook_ptr_active,r0
     mov.l r0,@r1
     rts
     nop
@@ -216,6 +216,7 @@ vf3_gd_chainload_legacy_p2:
 .Lretail_stage1_patch_wordpair2: .long 0x0009402b
     .align 4
 .Lretail_stage1_hook_literal_addr: .long 0xac010028
+.Lretail_stage1_hook_ptr_active: .long .Lretail_stage1_hook
 .Lretail_stage2_literal_addr_patch: .long 0xac0101f0
 .Lretail_stage2_hook_offset_patch:
     .long (.Lretail_stage2_hook + 0x20000000 - 0xac004028)
