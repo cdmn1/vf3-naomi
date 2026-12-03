@@ -87,6 +87,45 @@ static void delay_short(void)
         __asm__ volatile("nop");
 }
 
+/*
+ * Pause for approximately one second using TMU channel 2. This is a
+ * polled hardware-timer wait: it does not call the KOS scheduler or rely
+ * on interrupts, which are masked during this native startup path.
+ *
+ * Preserve the channel's prior configuration and running state so the
+ * diagnostic pause does not permanently reconfigure a timer used elsewhere.
+ * At PCK/4, one second is 12,468,720 counts on the Dreamcast/NAOMI TMU.
+ */
+static void delay_progress_one_second(void)
+{
+    volatile uint8_t * const tstr = (volatile uint8_t *)(uintptr_t)0xffd80004u;
+    volatile uint32_t * const tcor2 = (volatile uint32_t *)(uintptr_t)0xffd80020u;
+    volatile uint32_t * const tcnt2 = (volatile uint32_t *)(uintptr_t)0xffd80024u;
+    volatile uint16_t * const tcr2 = (volatile uint16_t *)(uintptr_t)0xffd80028u;
+    const uint8_t old_tstr = *tstr;
+    const uint32_t old_tcor2 = *tcor2;
+    const uint32_t old_tcnt2 = *tcnt2;
+    const uint16_t old_tcr2 = *tcr2;
+
+    /* Stop only TMU2; leave channels 0 and 1 running if they are in use. */
+    *tstr = (uint8_t)(old_tstr & (uint8_t)~0x04u);
+    *tcr2 = 0u; /* PCK/4, no interrupt, and clear the underflow flag. */
+    *tcor2 = 12468720u;
+    *tcnt2 = 12468720u;
+    *tstr = (uint8_t)(*tstr | 0x04u);
+
+    while ((*tcr2 & 0x0100u) == 0u)
+        __asm__ volatile("nop");
+
+    /* Restore TMU2 exactly, including whether it had been running. */
+    *tstr = (uint8_t)(*tstr & (uint8_t)~0x04u);
+    *tcor2 = old_tcor2;
+    *tcnt2 = old_tcnt2;
+    *tcr2 = old_tcr2;
+    if ((old_tstr & 0x04u) != 0u)
+        *tstr = (uint8_t)(*tstr | 0x04u);
+}
+
 /* Persistent on-screen progress strip for the bare-metal startup. Each green
    block is a completed stage; a red block identifies the stage that failed.
    This uses only the framebuffer established by init_naomi_video(). */
@@ -234,11 +273,13 @@ static void copy_retail_to_entry(void)
     vf3_native_copy_retail();
     note(0x61u, RETAIL_DEST_P1, VF3_RETAIL_EXEC_BYTES);
     draw_stage_marker(10u, 0u);
+    delay_progress_one_second();
 
     /* Slot 11: cache maintenance completed; executable is ready to enter. */
     invalidate_code(RETAIL_DEST_P1, VF3_RETAIL_EXEC_BYTES);
     note(0x62u, RETAIL_DEST_P1, VF3_RETAIL_EXEC_BYTES);
     draw_stage_marker(11u, 0u);
+    delay_progress_one_second();
 }
 
 extern void vf3_native_enter_retail(void) __attribute__((noreturn));
@@ -301,6 +342,7 @@ void native_start(void)
         stop_with_error(0x50u, 0x1a570001u);
     note(0x51u, VF3_RETAIL_EXEC_BYTES, VF3_ASSET_TEST_FAD);
     draw_stage_marker(9u, 0u); /* real retail executable loaded and hashed */
+    delay_progress_one_second();
 
     copy_retail_to_entry();
 
@@ -315,6 +357,7 @@ void native_start(void)
     note(0x60u, RETAIL_DEST_P1, VF3_RETAIL_EXEC_BYTES);
     /* Slot 12: all preparation is complete, immediately before resident handoff. */
     draw_stage_marker(12u, 0u);
+    delay_progress_one_second();
 
     /*
      * The retail executable is already copied to 0x8C010000 and its D/I
