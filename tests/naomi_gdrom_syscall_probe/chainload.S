@@ -192,9 +192,21 @@ vf3_gd_chainload_legacy_p2:
      * CPU/VBR/FPSCR setup, immediately before the relocated startup routine.
      * Both trampolines restore the original literals and register state.
      */
-    mov.l .Lretail_stage1_literal_addr_patch,r0
-    mov.l .Lretail_stage1_hook_addr_patch,r1
-    mov.l r1,@r0
+    /* Replace the retail JMP @r0 with a trace trampoline. Keep its original
+       destination literal at 0x24 intact; r3 carries that destination. */
+    mov.l .Lretail_stage1_patch_addr,r1
+    mov.l .Lretail_stage1_patch_words,r2
+    mov #4,r3
+.Lretail_stage1_patch_loop:
+    mov.w @r2+,r0
+    mov.w r0,@r1
+    add #2,r1
+    dt r3
+    bf .Lretail_stage1_patch_loop
+    nop
+    mov.l .Lretail_stage1_hook_literal_addr,r1
+    mov.l .Lretail_stage1_hook_ptr,r0
+    mov.l r0,@r1
     mov.l .Lretail_stage2_literal_addr_patch,r0
     mov.l .Lretail_stage2_hook_offset_patch,r1
     mov.l r1,@r0
@@ -206,8 +218,11 @@ vf3_gd_chainload_legacy_p2:
     mov.l r1,@r0
 
     .align 4
-.Lretail_stage1_literal_addr_patch: .long 0xac010024
-.Lretail_stage1_hook_addr_patch: .long .Lretail_stage1_hook
+.Lretail_stage1_patch_addr: .long 0xac010014
+.Lretail_stage1_patch_words: .word 0x6303,0xd004,0x402b,0x0009
+    .align 4
+.Lretail_stage1_hook_literal_addr: .long 0xac010028
+.Lretail_stage1_hook_ptr: .long .Lretail_stage1_hook
 .Lretail_stage2_literal_addr_patch: .long 0xac0101f0
 .Lretail_stage2_hook_offset_patch:
     .long (.Lretail_stage2_hook + 0x20000000 - 0xac004028)
@@ -360,17 +375,8 @@ vf3_gd_chainload_legacy_p2:
     mov.l @r15+,r2
     mov.l @r15+,r1
     mov.l @r15+,r0
-    /* Restore the original first-stage destination literal. */
-    mov.l r1,@-r15
-    mov.l r2,@-r15
-    mov.l .Lretail_stage1_literal_addr,r1
-    mov.l .Lretail_stage1_original_literal_value,r2
-    mov.l r2,@r1
-    mov.l @r15+,r2
-    mov.l @r15+,r1
-    /* r0 must be the original retail destination, not this hook address. */
-    mov.l .Lretail_stage1_original_literal_value,r0
-    jmp @r0
+    /* r3 carries the original destination loaded by the retail stub. */
+    jmp @r3
     nop
 
     /* Second-stage hook: reached after the retail stub's CPU setup. */
@@ -530,8 +536,6 @@ vf3_gd_chainload_legacy_p2:
 .Lretail_fb_mask: .long 0x007fffff
 .Lretail_vram_base: .long 0xa5000000
 .Lretail_fb_cfg_addr: .long 0xa05f8044
-.Lretail_stage1_literal_addr: .long 0xac010024
-.Lretail_stage1_original_literal_value: .long 0xac004000
 .Lretail_stage2_source_literal_addr: .long 0xac0101f0
 .Lretail_stage2_dest_literal_addr: .long 0xac0040f0
 .Lretail_stage2_original_offset: .long 0x48
