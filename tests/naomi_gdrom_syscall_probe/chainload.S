@@ -58,6 +58,24 @@ _vf3_bios_font_vector:
     nop
     .endm
 
+    /*
+     * Install a one-shot trace at the retail first-stage destination literal.
+     * The retail stub normally jumps to 0xAC004000 after copying its first
+     * stage. Our hook paints a visible marker, restores the original literal,
+     * and jumps to that exact original destination.
+     */
+    .global vf3_install_retail_stage1_trace
+    .type vf3_install_retail_stage1_trace,@function
+vf3_install_retail_stage1_trace:
+    mov.l .Lretail_stage1_literal_addr,r0
+    mov.l .Lretail_stage1_hook_ptr,r1
+    mov.l r1,@r0
+    rts
+    nop
+    .align 4
+.Lretail_stage1_hook_ptr: .long .Lretail_stage1_hook
+    .size vf3_install_retail_stage1_trace,.-vf3_install_retail_stage1_trace
+
     .global vf3_gd_chainload_legacy_p2
     .type vf3_gd_chainload_legacy_p2,@function
 vf3_gd_chainload_legacy_p2:
