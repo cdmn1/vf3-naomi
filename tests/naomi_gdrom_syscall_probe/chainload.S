@@ -67,12 +67,13 @@ _vf3_bios_font_vector:
     .global vf3_install_retail_stage1_trace
     .type vf3_install_retail_stage1_trace,@function
 vf3_install_retail_stage1_trace:
-    mov.l .Lretail_stage1_literal_addr,r0
+    mov.l .Ltrace_literal_addr,r0
     mov.l .Lretail_stage1_hook_ptr,r1
     mov.l r1,@r0
     rts
     nop
     .align 4
+.Ltrace_literal_addr: .long 0xac010024
 .Lretail_stage1_hook_ptr: .long .Lretail_stage1_hook
     .size vf3_install_retail_stage1_trace,.-vf3_install_retail_stage1_trace
 
