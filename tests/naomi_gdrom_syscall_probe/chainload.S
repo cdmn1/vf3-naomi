@@ -567,6 +567,12 @@ vf3_gd_chainload_legacy_p2:
 .Lstage2_fb_mask: .long 0x007fffff
 .Lstage2_vram_base: .long 0xa5000000
 .Lstage2_fb_cfg_addr: .long 0xa05f8044
+.Lretail_stage2_source_literal_addr: .long 0xac0101f0
+.Lretail_stage2_dest_literal_addr: .long 0xac0040f0
+.Lretail_stage2_original_offset: .long 0x48
+.Lretail_stage2_entry: .long 0xac004070
+.Lretail_stage2_mova_pc: .long 0xac004028
+.Lretail_stage2_a0000000: .long 0xa0000000
 
     .align 4
 .Ldiag_install_addr_stage2: .long _vf3_diag_install_exception_monitor
