@@ -132,45 +132,12 @@ static void stop_with_error(uint32_t stage, uint32_t error)
     for (;;) __asm__ volatile("nop");
 }
 
-/*
- * Run the I-cache invalidator through its uncached P2 alias. The SH-4
- * invalidates I-cache entries by writing the cache address array at F0000000.
- * Executing this loop from P1 while invalidating a 1.18 MiB range can evict
- * the loop's own instruction lines. KallistiOS avoids that by running the
- * invalidator from P2 and masking interrupts for the whole operation.
- */
-typedef void (*invalidate_code_fn)(uint32_t, uint32_t);
-
-static void invalidate_code_uncached(uint32_t start, uint32_t bytes)
-    __attribute__((noinline));
-
-static void invalidate_code_uncached(uint32_t start, uint32_t bytes)
-{
-    uint32_t end = start + bytes;
-    uint32_t line = start & ~31u;
-    uint32_t old_sr;
-    uint32_t masked_sr;
-
-    __asm__ volatile("stc sr, %0" : "=r"(old_sr));
-    masked_sr = old_sr | 0x100000f0u;
-    __asm__ volatile("ldc %0, sr" : : "r"(masked_sr) : "memory");
-
-    for (; line < end; line += 32u) {
-        uint32_t index = 0xf0000000u | (line & 0x00001fe0u);
-        uint32_t tag = line & 0xfffffc00u;
-        *(volatile uint32_t *)(uintptr_t)index = tag;
-    }
-
-    __asm__ volatile("nop\nnop\nnop\nnop\nnop\nnop\nnop" ::: "memory");
-    __asm__ volatile("ldc %0, sr" : : "r"(old_sr) : "memory");
-}
+/* Exact KallistiOS SH-4 cache synchronization, implemented in assembly. */
+extern void vf3_icache_sync_range(uint32_t start, uint32_t bytes);
 
 static void invalidate_code(uint32_t start, uint32_t bytes)
 {
-    uintptr_t p1_entry = (uintptr_t)invalidate_code_uncached;
-    invalidate_code_fn p2_entry =
-        (invalidate_code_fn)(p1_entry | 0xa0000000u);
-    p2_entry(start, bytes);
+    vf3_icache_sync_range(start, bytes);
 }
 
 static void copy_resident_image(void)
