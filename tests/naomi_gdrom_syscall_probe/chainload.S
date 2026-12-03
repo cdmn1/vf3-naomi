@@ -59,7 +59,7 @@ _vf3_bios_font_vector:
     .endm
 
     /* Save volatile state around an on-screen progress marker. */
-    .macro VF3_TRACE_MARK offset, color1555, color565
+    .macro VF3_TRACE_MARK offset, color1555, color565, fbreg, fbmask, vram, fbcfg
     mov.l r0,@-r15
     mov.l r1,@-r15
     mov.l r2,@-r15
@@ -69,7 +69,7 @@ _vf3_bios_font_vector:
     mov.l r6,@-r15
     stc sr,r0
     mov.l r0,@-r15
-    VF3_RAW_MARK \offset, \color1555, \color565, .Ltrace_fbreg_addr, .Ltrace_fb_mask, .Ltrace_vram_base, .Ltrace_fb_cfg_addr
+    VF3_RAW_MARK \offset, \color1555, \color565, \fbreg, \fbmask, \vram, \fbcfg
     mov.l @r15+,r0
     ldc r0,sr
     mov.l @r15+,r6
@@ -578,11 +578,11 @@ vf3_gd_chainload_legacy_p2:
      */
 .Lretail_stage2_call2_hook:
     sts.l pr,@-r15
-    VF3_TRACE_MARK .Ltrace_call2_before, .Ltrace_cyan_1555, .Ltrace_cyan_565
+    VF3_TRACE_MARK .Ltrace2_call2_before, .Ltrace2_cyan_1555, .Ltrace2_cyan_565, .Ltrace2_fbreg_addr, .Ltrace2_fb_mask, .Ltrace2_vram_base, .Ltrace2_fb_cfg_addr
     mov.l .Lretail_stage2_call2_original,r2
     jsr @r2
     nop
-    VF3_TRACE_MARK .Ltrace_call2_after, .Ltrace_magenta_1555, .Ltrace_magenta_565
+    VF3_TRACE_MARK .Ltrace2_call2_after, .Ltrace2_magenta_1555, .Ltrace2_magenta_565, .Ltrace2_fbreg_addr, .Ltrace2_fb_mask, .Ltrace2_vram_base, .Ltrace2_fb_cfg_addr
     mov.l r0,@-r15
     mov.l r1,@-r15
     mov.l r2,@-r15
@@ -596,7 +596,7 @@ vf3_gd_chainload_legacy_p2:
     mov.l .Ldiag_install_addr_call2,r0
     jsr @r0
     nop
-    VF3_TRACE_MARK .Ltrace_call2_monitor, .Ltrace_white_1555, .Ltrace_white_565
+    VF3_TRACE_MARK .Ltrace2_call2_monitor, .Ltrace2_white_1555, .Ltrace2_white_565, .Ltrace2_fbreg_addr, .Ltrace2_fb_mask, .Ltrace2_vram_base, .Ltrace2_fb_cfg_addr
     mov.l .Lretail_stage2_call2_source_literal_addr,r1
     mov.l .Lretail_stage2_call2_original_offset,r2
     mov.l r2,@r1
@@ -618,14 +618,35 @@ vf3_gd_chainload_legacy_p2:
 
     .align 4
 .Ldiag_install_addr_call2: .long _vf3_diag_install_exception_monitor
+    .align 4
+.Ltrace2_call2_before: .long 0x0005dd40
+.Ltrace2_call2_after: .long 0x0005dd80
+.Ltrace2_call2_monitor: .long 0x0005ddc0
+.Ltrace2_cyan_1555: .long 0x000003ff
+.Ltrace2_cyan_565: .long 0x000007ff
+.Ltrace2_magenta_1555: .long 0x00007c1f
+.Ltrace2_magenta_565: .long 0x0000f81f
+.Ltrace2_white_1555: .long 0x00007fff
+.Ltrace2_white_565: .long 0x0000ffff
+.Ltrace2_orange_1555: .long 0x00007e00
+.Ltrace2_orange_565: .long 0x0000fc00
+.Ltrace2_green_1555: .long 0x000003e0
+.Ltrace2_green_565: .long 0x000007e0
+.Ltrace2_yellow_1555: .long 0x00007fe0
+.Ltrace2_yellow_565: .long 0x0000ffe0
+.Ltrace2_fbreg_addr: .long 0xa05f8050
+.Ltrace2_fb_mask: .long 0x007fffff
+.Ltrace2_vram_base: .long 0xa5000000
+.Ltrace2_fb_cfg_addr: .long 0xa05f8044
+
 
 .Lretail_stage2_call3_hook:
     sts.l pr,@-r15
-    VF3_TRACE_MARK .Ltrace_call3_before, .Ltrace_orange_1555, .Ltrace_orange_565
+    VF3_TRACE_MARK .Ltrace3_call3_before, .Ltrace3_orange_1555, .Ltrace3_orange_565, .Ltrace3_fbreg_addr, .Ltrace3_fb_mask, .Ltrace3_vram_base, .Ltrace3_fb_cfg_addr
     mov.l .Lretail_stage2_call3_original,r2
     jsr @r2
     nop
-    VF3_TRACE_MARK .Ltrace_call3_after, .Ltrace_green_1555, .Ltrace_green_565
+    VF3_TRACE_MARK .Ltrace3_call3_after, .Ltrace3_green_1555, .Ltrace3_green_565, .Ltrace3_fbreg_addr, .Ltrace3_fb_mask, .Ltrace3_vram_base, .Ltrace3_fb_cfg_addr
     mov.l r0,@-r15
     mov.l r1,@-r15
     mov.l r2,@-r15
@@ -639,7 +660,7 @@ vf3_gd_chainload_legacy_p2:
     mov.l .Ldiag_install_addr_call3,r0
     jsr @r0
     nop
-    VF3_TRACE_MARK .Ltrace_call3_monitor, .Ltrace_yellow_1555, .Ltrace_yellow_565
+    VF3_TRACE_MARK .Ltrace3_call3_monitor, .Ltrace3_yellow_1555, .Ltrace3_yellow_565, .Ltrace3_fbreg_addr, .Ltrace3_fb_mask, .Ltrace3_vram_base, .Ltrace3_fb_cfg_addr
     mov.l .Lretail_stage2_call3_source_literal_addr,r1
     mov.l .Lretail_stage2_call3_original_offset,r2
     mov.l r2,@r1
@@ -661,31 +682,29 @@ vf3_gd_chainload_legacy_p2:
 
     .align 4
 .Ldiag_install_addr_call3: .long _vf3_diag_install_exception_monitor
+    .align 4
+.Ltrace3_call3_before: .long 0x0005dd40
+.Ltrace3_call3_after: .long 0x0005dd80
+.Ltrace3_call3_monitor: .long 0x0005ddc0
+.Ltrace3_cyan_1555: .long 0x000003ff
+.Ltrace3_cyan_565: .long 0x000007ff
+.Ltrace3_magenta_1555: .long 0x00007c1f
+.Ltrace3_magenta_565: .long 0x0000f81f
+.Ltrace3_white_1555: .long 0x00007fff
+.Ltrace3_white_565: .long 0x0000ffff
+.Ltrace3_orange_1555: .long 0x00007e00
+.Ltrace3_orange_565: .long 0x0000fc00
+.Ltrace3_green_1555: .long 0x000003e0
+.Ltrace3_green_565: .long 0x000007e0
+.Ltrace3_yellow_1555: .long 0x00007fe0
+.Ltrace3_yellow_565: .long 0x0000ffe0
+.Ltrace3_fbreg_addr: .long 0xa05f8050
+.Ltrace3_fb_mask: .long 0x007fffff
+.Ltrace3_vram_base: .long 0xa5000000
+.Ltrace3_fb_cfg_addr: .long 0xa05f8044
+
 
     .align 4
-.Ltrace_call2_before: .long 0x0005dd40
-.Ltrace_call2_after: .long 0x0005dd80
-.Ltrace_call2_monitor: .long 0x0005ddc0
-.Ltrace_call3_before: .long 0x0005de00
-.Ltrace_call3_after: .long 0x0005de40
-.Ltrace_call3_monitor: .long 0x0005de80
-.Ltrace_cyan_1555: .long 0x000003ff
-.Ltrace_cyan_565: .long 0x000007ff
-.Ltrace_magenta_1555: .long 0x00007c1f
-.Ltrace_magenta_565: .long 0x0000f81f
-.Ltrace_white_1555: .long 0x00007fff
-.Ltrace_white_565: .long 0x0000ffff
-.Ltrace_orange_1555: .long 0x00007e00
-.Ltrace_orange_565: .long 0x0000fc00
-.Ltrace_green_1555: .long 0x000003e0
-.Ltrace_green_565: .long 0x000007e0
-.Ltrace_yellow_1555: .long 0x00007fe0
-.Ltrace_yellow_565: .long 0x0000ffe0
-.Ltrace_fbreg_addr: .long 0xa05f8050
-.Ltrace_fb_mask: .long 0x007fffff
-.Ltrace_vram_base: .long 0xa5000000
-.Ltrace_fb_cfg_addr: .long 0xa05f8044
-
     .align 4
 .Lretail_stage2_call2_original: .long 0xac004998
 .Lretail_stage2_call2_source_literal_addr: .long 0xac010204
