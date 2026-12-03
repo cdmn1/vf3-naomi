@@ -353,7 +353,10 @@ void native_start(void)
      * asset on the NetDIMM image and its verified SHA-256 remain untouched.
      */
     ((resident_fn_void)(uintptr_t)VF3_RESIDENT_ADDR_INSTALL_RETAIL_STAGE1_TRACE)();
-    note(0x63u, 0xac010024u, 0xac004000u);
+    /* The patched jump and its hook pointer are written through the uncached
+       P2 alias. Synchronise only the small modified entry-stub range. */
+    invalidate_code(RETAIL_DEST_P1 + 0x14u, 0x18u);
+    note(0x63u, 0xac010014u, 0xac010028u);
 
     /*
      * v413: enter the byte-for-byte retail executable.
