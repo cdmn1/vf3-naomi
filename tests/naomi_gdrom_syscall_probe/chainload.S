@@ -370,44 +370,6 @@ vf3_gd_chainload_legacy_p2:
     mov.l @r15+,r1
     mov.l @r15+,r0
 
-    /*
-     * v442 diagnostic: replace the first instruction at the relocated
-     * retail startup target with TRAPA #0x3F. This is deliberately a
-     * diagnostic-only mutation of the in-RAM copy, after the retail asset
-     * has already been SHA-verified. If the exception screen reports
-     * SPC=0xAC004002 / EXPEVT=0x160, the hook returned and the SH-4
-     * fetched an instruction from the relocated startup destination.
-     *
-     * Preserve every live register and PR around the cache synchronization.
-     * r3 carries the original destination loaded by the retail stub.
-     */
-    sts.l pr,@-r15
-    mov.l r0,@-r15
-    mov.l r1,@-r15
-    mov.l r2,@-r15
-    mov.l r3,@-r15
-    mov.l r4,@-r15
-    mov.l r5,@-r15
-    mov.l r6,@-r15
-    mov.l r7,@-r15
-    mov.l r8,@-r15
-    mov.l .Lretail_stage1_trapa_word,r0
-    mov.w r0,@r3
-    mov r3,r4
-    mov #2,r5
-    mov.l .Lretail_stage1_cache_sync_ptr,r0
-    jsr @r0
-    nop
-    mov.l @r15+,r8
-    mov.l @r15+,r7
-    mov.l @r15+,r6
-    mov.l @r15+,r5
-    mov.l @r15+,r4
-    mov.l @r15+,r3
-    mov.l @r15+,r2
-    mov.l @r15+,r1
-    mov.l @r15+,r0
-    lds.l @r15+,pr
     jmp @r3
     nop
 
@@ -556,67 +518,6 @@ vf3_gd_chainload_legacy_p2:
 .Lretail_stage2_call3_source_literal_addr: .long 0xac010208
 .Lretail_stage2_call3_dest_literal_addr: .long 0xac004108
 .Lretail_stage2_call3_original_offset: .long 0x00000a84
-
-    /*
-     * Small resident I-cache synchronizer for the one-word v442 trap patch.
-     * The cache-array update loop runs through the uncached P2 alias.
-     * C ABI: r4 = address, r5 = byte count.
-     */
-.Lretail_stage1_cache_sync:
-    tst r5,r5
-    mov.l .Lretail_stage1_cache_real_ptr,r0
-    bt .Lretail_stage1_cache_sync_exit
-    mov.l .Lretail_stage1_cache_p2_mask,r1
-    or r1,r0
-    jmp @r0
-    nop
-
-.Lretail_stage1_cache_sync_real:
-    stc sr,r0
-    mov.l r0,@-r15
-    mov.l .Lretail_stage1_cache_ormask,r1
-    or r1,r0
-    ldc r0,sr
-    add r4,r5
-    mov.l .Lretail_stage1_cache_align_mask,r0
-    and r0,r4
-    mov.l .Lretail_stage1_cache_array,r1
-    mov.l .Lretail_stage1_cache_entry_mask,r2
-    mov.l .Lretail_stage1_cache_valid_mask,r3
-.Lretail_stage1_cache_loop:
-    mov r4,r6
-    add #32,r4
-    mov r6,r7
-    and r2,r6
-    cmp/hi r4,r5
-    or r1,r6
-    ocbwb @r7
-    and r3,r7
-    bt/s .Lretail_stage1_cache_loop
-    mov.l r7,@r6
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    mov.l @r15+,r0
-    ldc r0,sr
-.Lretail_stage1_cache_sync_exit:
-    rts
-    nop
-
-    .align 4
-.Lretail_stage1_trapa_word: .long 0x0000c33f
-.Lretail_stage1_cache_real_ptr: .long .Lretail_stage1_cache_sync_real
-.Lretail_stage1_cache_sync_ptr: .long .Lretail_stage1_cache_sync
-.Lretail_stage1_cache_p2_mask: .long 0xa0000000
-.Lretail_stage1_cache_ormask: .long 0x100000f0
-.Lretail_stage1_cache_align_mask: .long 0xffffffe0
-.Lretail_stage1_cache_array: .long 0xf0000000
-.Lretail_stage1_cache_entry_mask: .long 0x00001fe0
-.Lretail_stage1_cache_valid_mask: .long 0xfffffc00
 
     .align 4
 .Lretail_stage1_offset: .long 0x0005dc20
