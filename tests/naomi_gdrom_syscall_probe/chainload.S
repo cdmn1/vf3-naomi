@@ -360,9 +360,9 @@ vf3_gd_chainload_legacy_p2:
     VF3_RAW_MARK .Lretail_stage1_offset, .Lretail_stage1_yellow_1555, .Lretail_stage1_yellow_565, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
 
     /*
-     * v450: leave the first three original startup instructions intact and put
-     * TRAPA #0x3F at +6. SPC=AC004008 proves execution reached the fourth
-     * instruction slot after those three original instructions.
+     * v451: leave the first four original startup instructions intact and put
+     * TRAPA #0x3F at +8. SPC=AC00400A proves execution reached the fifth
+     * instruction slot after those four original instructions.
      */
     sts.l pr,@-r15
     mov.l r0,@-r15
@@ -382,7 +382,7 @@ vf3_gd_chainload_legacy_p2:
     mov r15,r0
     add #64,r0
     mov.l @r0,r3
-    mov #6,r4
+    mov #8,r4
     add r3,r4
     mov.l .Lretail_stage1_trapa_word_v444,r0
     mov.w r0,@r4
