@@ -317,11 +317,11 @@ void native_start(void)
     draw_stage_marker(12u, 0u);
 
     /*
-     * Reuse the resident retail-aware chainloader for the final jump. Unlike
-     * the bare jump above, it instruments VF3's known first/second startup
-     * transitions and reinstalls the exception monitor after the retail
-     * startup routines that rewrite its vector slots.
+     * The retail executable is already copied to 0x8C010000 and its D/I
+     * cache range has already been synchronised above. Enter it directly.
+     * The legacy resident chainloader would repeat the full copy and cache
+     * invalidation, then patch retail loader literals; that second path is
+     * unnecessary here and obscures which stage is failing.
      */
-    ((resident_fn_void)(uintptr_t)VF3_RESIDENT_ADDR_LEGACY_CHAINLOAD)();
-    for (;;) __asm__ volatile("nop");
+    vf3_native_enter_retail();
 }
