@@ -69,7 +69,7 @@ _vf3_bios_font_vector:
     mov.l r6,@-r15
     stc sr,r0
     mov.l r0,@-r15
-    VF3_RAW_MARK \offset, \color1555, \color565
+    VF3_RAW_MARK \offset, \color1555, \color565, .Ltrace_fbreg_addr, .Ltrace_fb_mask, .Ltrace_vram_base, .Ltrace_fb_cfg_addr
     mov.l @r15+,r0
     ldc r0,sr
     mov.l @r15+,r6
@@ -436,6 +436,24 @@ vf3_gd_chainload_legacy_p2:
     jmp @r3
     nop
 
+    .align 4
+.Lretail_stage1_offset: .long 0x0005dc20
+.Lretail_stage1_written_offset_v445: .long 0x0005dc68
+.Lretail_stage1_synced_offset_v445: .long 0x0005dcb0
+.Lretail_stage1_return_offset_v445: .long 0x0005dcf8
+.Lretail_stage1_cyan_1555_v445: .long 0x000003ff
+.Lretail_stage1_cyan_565_v445: .long 0x000007ff
+.Lretail_stage1_magenta_1555_v445: .long 0x00007c1f
+.Lretail_stage1_magenta_565_v445: .long 0x0000f81f
+.Lretail_stage1_white_1555_v445: .long 0x00007fff
+.Lretail_stage1_white_565_v445: .long 0x0000ffff
+.Lretail_stage1_yellow_1555: .long 0x7fe0
+.Lretail_stage1_yellow_565:  .long 0xffe0
+.Lretail_fbreg_addr: .long 0xa05f8050
+.Lretail_fb_mask: .long 0x007fffff
+.Lretail_vram_base: .long 0xa5000000
+.Lretail_fb_cfg_addr: .long 0xa05f8044
+
     /* v444 cache synchronizer for the one-word second-instruction trap. */
 .Lretail_stage1_cache_sync_v444:
     tst r5,r5
@@ -506,7 +524,7 @@ vf3_gd_chainload_legacy_p2:
     mov.l r13,@-r15
     stc sr,r0
     mov.l r0,@-r15
-    VF3_RAW_MARK .Lretail_stage2_offset, .Lretail_stage2_orange_1555, .Lretail_stage2_orange_565, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
+    VF3_RAW_MARK .Lretail_stage2_offset, .Lretail_stage2_orange_1555, .Lretail_stage2_orange_565, .Lstage2_fbreg_addr, .Lstage2_fb_mask, .Lstage2_vram_base, .Lstage2_fb_cfg_addr
     /* Install a temporary exception marker after the retail stub has set VBR. */
     sts.l pr,@-r15
     mov.l r7,@-r15
@@ -540,6 +558,15 @@ vf3_gd_chainload_legacy_p2:
     mov.l .Lretail_stage2_a0000000,r3
     jmp @r1
     nop
+
+    .align 4
+.Lretail_stage2_offset: .long 0x0005dc68
+.Lretail_stage2_orange_1555: .long 0x7e00
+.Lretail_stage2_orange_565:  .long 0xfc00
+.Lstage2_fbreg_addr: .long 0xa05f8050
+.Lstage2_fb_mask: .long 0x007fffff
+.Lstage2_vram_base: .long 0xa5000000
+.Lstage2_fb_cfg_addr: .long 0xa05f8044
 
     .align 4
 .Ldiag_install_addr_stage2: .long _vf3_diag_install_exception_monitor
@@ -636,17 +663,6 @@ vf3_gd_chainload_legacy_p2:
 .Ldiag_install_addr_call3: .long _vf3_diag_install_exception_monitor
 
     .align 4
-.Lretail_stage2_call2_original: .long 0xac004998
-.Lretail_stage2_call2_source_literal_addr: .long 0xac010204
-.Lretail_stage2_call2_dest_literal_addr: .long 0xac004104
-.Lretail_stage2_call2_original_offset: .long 0x00000910
-.Lretail_stage2_call3_original: .long 0xac004b18
-.Lretail_stage2_call3_source_literal_addr: .long 0xac010208
-.Lretail_stage2_call3_dest_literal_addr: .long 0xac004108
-.Lretail_stage2_call3_original_offset: .long 0x00000a84
-
-    .align 4
-.Lretail_stage1_offset: .long 0x0005dc20
 .Ltrace_call2_before: .long 0x0005dd40
 .Ltrace_call2_after: .long 0x0005dd80
 .Ltrace_call2_monitor: .long 0x0005ddc0
@@ -665,29 +681,20 @@ vf3_gd_chainload_legacy_p2:
 .Ltrace_green_565: .long 0x000007e0
 .Ltrace_yellow_1555: .long 0x00007fe0
 .Ltrace_yellow_565: .long 0x0000ffe0
-.Lretail_stage1_written_offset_v445: .long 0x0005dc68
-.Lretail_stage1_synced_offset_v445: .long 0x0005dcb0
-.Lretail_stage1_return_offset_v445: .long 0x0005dcf8
-.Lretail_stage1_cyan_1555_v445: .long 0x000003ff
-.Lretail_stage1_cyan_565_v445: .long 0x000007ff
-.Lretail_stage1_magenta_1555_v445: .long 0x00007c1f
-.Lretail_stage1_magenta_565_v445: .long 0x0000f81f
-.Lretail_stage1_white_1555_v445: .long 0x00007fff
-.Lretail_stage1_white_565_v445: .long 0x0000ffff
-.Lretail_stage2_offset: .long 0x0005dc68
-.Lretail_stage1_yellow_1555: .long 0x7fe0
-.Lretail_stage1_yellow_565:  .long 0xffe0
-.Lretail_stage2_orange_1555: .long 0x7e00
-.Lretail_stage2_orange_565:  .long 0xfc00
-.Lretail_fbreg_addr: .long 0xa05f8050
-.Lretail_fb_mask: .long 0x007fffff
-.Lretail_vram_base: .long 0xa5000000
-.Lretail_fb_cfg_addr: .long 0xa05f8044
-.Lretail_stage2_source_literal_addr: .long 0xac0101f0
-.Lretail_stage2_dest_literal_addr: .long 0xac0040f0
-.Lretail_stage2_original_offset: .long 0x48
-.Lretail_stage2_entry: .long 0xac004070
-.Lretail_stage2_mova_pc: .long 0xac004028
-.Lretail_stage2_a0000000: .long 0xa0000000
+.Ltrace_fbreg_addr: .long 0xa05f8050
+.Ltrace_fb_mask: .long 0x007fffff
+.Ltrace_vram_base: .long 0xa5000000
+.Ltrace_fb_cfg_addr: .long 0xa05f8044
 
+    .align 4
+.Lretail_stage2_call2_original: .long 0xac004998
+.Lretail_stage2_call2_source_literal_addr: .long 0xac010204
+.Lretail_stage2_call2_dest_literal_addr: .long 0xac004104
+.Lretail_stage2_call2_original_offset: .long 0x00000910
+.Lretail_stage2_call3_original: .long 0xac004b18
+.Lretail_stage2_call3_source_literal_addr: .long 0xac010208
+.Lretail_stage2_call3_dest_literal_addr: .long 0xac004108
+.Lretail_stage2_call3_original_offset: .long 0x00000a84
+
+    .align 4
     .size vf3_gd_chainload_legacy_p2,.-vf3_gd_chainload_legacy_p2
