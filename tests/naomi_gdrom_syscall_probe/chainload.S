@@ -363,7 +363,8 @@ vf3_gd_chainload_legacy_p2:
      * v480: move the checkpoint to the first post-initialization milestone.
      *      * The previous first-stage checkpoint proved execution through 0xAC004026.
      * Trap after the first one-time startup routine returns. This checkpoint
-     * is at runtime 0xAC004174 (retail file offset 0x274), after the initial
+     * is reached only after the initializer's bounded startup loops finish.
+     * It is at runtime 0xAC004174 (retail file offset 0x274), after the initial
      * hardware setup calls and the routine at retail file offset 0x630.
      */
     sts.l pr,@-r15
