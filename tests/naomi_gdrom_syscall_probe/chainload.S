@@ -75,15 +75,11 @@ _vf3_bios_font_vector:
     .type vf3_install_retail_stage1_trace,@function
 vf3_install_retail_stage1_trace:
     mov.l .Ltrace_patch_addr,r1
-    mov.l .Ltrace_patch_words,r2
-    mov #4,r3
-.Ltrace_patch_loop:
-    mov.w @r2+,r0
-    mov.w r0,@r1
-    add #2,r1
-    dt r3
-    bf .Ltrace_patch_loop
-    nop
+    mov.l .Ltrace_patch_wordpair1,r0
+    mov.l r0,@r1
+    add #4,r1
+    mov.l .Ltrace_patch_wordpair2,r0
+    mov.l r0,@r1
     mov.l .Ltrace_hook_literal_addr,r1
     mov.l .Lretail_stage1_hook_ptr,r0
     mov.l r0,@r1
@@ -91,7 +87,8 @@ vf3_install_retail_stage1_trace:
     nop
     .align 4
 .Ltrace_patch_addr: .long 0xac010014
-.Ltrace_patch_words: .word 0x6303,0xd004,0x402b,0x0009
+.Ltrace_patch_wordpair1: .long 0xd0046303
+.Ltrace_patch_wordpair2: .long 0x0009402b
     .align 4
 .Ltrace_hook_literal_addr: .long 0xac010028
 .Lretail_stage1_hook_ptr: .long .Lretail_stage1_hook
@@ -195,15 +192,11 @@ vf3_gd_chainload_legacy_p2:
     /* Replace the retail JMP @r0 with a trace trampoline. Keep its original
        destination literal at 0x24 intact; r3 carries that destination. */
     mov.l .Lretail_stage1_patch_addr,r1
-    mov.l .Lretail_stage1_patch_words,r2
-    mov #4,r3
-.Lretail_stage1_patch_loop:
-    mov.w @r2+,r0
-    mov.w r0,@r1
-    add #2,r1
-    dt r3
-    bf .Lretail_stage1_patch_loop
-    nop
+    mov.l .Lretail_stage1_patch_wordpair1,r0
+    mov.l r0,@r1
+    add #4,r1
+    mov.l .Lretail_stage1_patch_wordpair2,r0
+    mov.l r0,@r1
     mov.l .Lretail_stage1_hook_literal_addr,r1
     mov.l .Lretail_stage1_hook_ptr,r0
     mov.l r0,@r1
@@ -219,7 +212,8 @@ vf3_gd_chainload_legacy_p2:
 
     .align 4
 .Lretail_stage1_patch_addr: .long 0xac010014
-.Lretail_stage1_patch_words: .word 0x6303,0xd004,0x402b,0x0009
+.Lretail_stage1_patch_wordpair1: .long 0xd0046303
+.Lretail_stage1_patch_wordpair2: .long 0x0009402b
     .align 4
 .Lretail_stage1_hook_literal_addr: .long 0xac010028
 .Lretail_stage2_literal_addr_patch: .long 0xac0101f0
