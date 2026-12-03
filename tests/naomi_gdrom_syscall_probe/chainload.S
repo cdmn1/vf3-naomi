@@ -358,6 +358,40 @@ vf3_gd_chainload_legacy_p2:
     stc sr,r0
     mov.l r0,@-r15
     VF3_RAW_MARK .Lretail_stage1_offset, .Lretail_stage1_yellow_1555, .Lretail_stage1_yellow_565, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
+
+    /*
+     * v444: leave the first original startup instruction intact and put
+     * TRAPA #0x3F at +2. SPC=AC004004 proves that the first retail instruction
+     * executed and control reached the following instruction slot.
+     */
+    sts.l pr,@-r15
+    mov.l r0,@-r15
+    mov.l r1,@-r15
+    mov.l r2,@-r15
+    mov.l r3,@-r15
+    mov.l r4,@-r15
+    mov.l r5,@-r15
+    mov.l r6,@-r15
+    mov.l r7,@-r15
+    mov.l r8,@-r15
+    mov #2,r4
+    add r3,r4
+    mov.l .Lretail_stage1_trapa_word_v444,r0
+    mov.w r0,@r4
+    mov #2,r5
+    mov.l .Lretail_stage1_cache_sync_ptr_v444,r0
+    jsr @r0
+    nop
+    mov.l @r15+,r8
+    mov.l @r15+,r7
+    mov.l @r15+,r6
+    mov.l @r15+,r5
+    mov.l @r15+,r4
+    mov.l @r15+,r3
+    mov.l @r15+,r2
+    mov.l @r15+,r1
+    mov.l @r15+,r0
+    lds.l @r15+,pr
     mov.l @r15+,r0
     ldc r0,sr
     mov.l @r15+,r13
@@ -372,6 +406,62 @@ vf3_gd_chainload_legacy_p2:
 
     jmp @r3
     nop
+
+    /* v444 cache synchronizer for the one-word second-instruction trap. */
+.Lretail_stage1_cache_sync_v444:
+    tst r5,r5
+    mov.l .Lretail_stage1_cache_real_ptr_v444,r0
+    bt .Lretail_stage1_cache_sync_exit_v444
+    mov.l .Lretail_stage1_cache_p2_mask_v444,r1
+    or r1,r0
+    jmp @r0
+    nop
+.Lretail_stage1_cache_sync_real_v444:
+    stc sr,r0
+    mov.l r0,@-r15
+    mov.l .Lretail_stage1_cache_ormask_v444,r1
+    or r1,r0
+    ldc r0,sr
+    add r4,r5
+    mov.l .Lretail_stage1_cache_align_mask_v444,r0
+    and r0,r4
+    mov.l .Lretail_stage1_cache_array_v444,r1
+    mov.l .Lretail_stage1_cache_entry_mask_v444,r2
+    mov.l .Lretail_stage1_cache_valid_mask_v444,r3
+.Lretail_stage1_cache_loop_v444:
+    mov r4,r6
+    add #32,r4
+    mov r6,r7
+    and r2,r6
+    cmp/hi r4,r5
+    or r1,r6
+    ocbwb @r7
+    and r3,r7
+    bt/s .Lretail_stage1_cache_loop_v444
+    mov.l r7,@r6
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    mov.l @r15+,r0
+    ldc r0,sr
+.Lretail_stage1_cache_sync_exit_v444:
+    rts
+    nop
+
+    .align 4
+.Lretail_stage1_trapa_word_v444: .long 0x0000c33f
+.Lretail_stage1_cache_real_ptr_v444: .long .Lretail_stage1_cache_sync_real_v444
+.Lretail_stage1_cache_sync_ptr_v444: .long .Lretail_stage1_cache_sync_v444
+.Lretail_stage1_cache_p2_mask_v444: .long 0xa0000000
+.Lretail_stage1_cache_ormask_v444: .long 0x100000f0
+.Lretail_stage1_cache_align_mask_v444: .long 0xffffffe0
+.Lretail_stage1_cache_array_v444: .long 0xf0000000
+.Lretail_stage1_cache_entry_mask_v444: .long 0x00001fe0
+.Lretail_stage1_cache_valid_mask_v444: .long 0xfffffc00
 
     /* Second-stage hook: reached after the retail stub's CPU setup. */
 .Lretail_stage2_hook:
