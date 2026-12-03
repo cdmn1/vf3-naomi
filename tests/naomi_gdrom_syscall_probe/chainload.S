@@ -360,9 +360,10 @@ vf3_gd_chainload_legacy_p2:
     VF3_RAW_MARK .Lretail_stage1_offset, .Lretail_stage1_yellow_1555, .Lretail_stage1_yellow_565, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
 
     /*
-     * v455: leave the first eight original startup instructions intact and put
-     * TRAPA #0x3F at +0x10. SPC=AC004012 proves the copy-loop comparison
-     * executes after both source and destination pointers have advanced.
+     * v456: let the retail copy-loop comparison and conditional branch run.
+     * Put TRAPA #0x3F at +0x12, immediately after BF. If the branch repeats
+     * until R0 reaches the source end, the trap fires only when the loop exits.
+     * SPC=AC004014 therefore proves the full 0x3F00-byte relocation loop ended.
      */
     sts.l pr,@-r15
     mov.l r0,@-r15
@@ -382,7 +383,7 @@ vf3_gd_chainload_legacy_p2:
     mov r15,r0
     add #64,r0
     mov.l @r0,r3
-    mov #16,r4
+    mov #18,r4
     add r3,r4
     mov.l .Lretail_stage1_trapa_word_v444,r0
     mov.w r0,@r4
