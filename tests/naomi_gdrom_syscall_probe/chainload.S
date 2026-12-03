@@ -458,7 +458,7 @@ vf3_gd_chainload_legacy_p2:
 
     .align 4
 .Lretail_stage1_trapa_word_v444: .long 0x0000c33f
-.Lretail_stage1_trapa_target_v478: .long 0xac00407c
+.Lretail_stage1_trapa_target_v479: .long 0xac00407e
 .Lretail_stage1_cache_real_ptr_v444: .long .Lretail_stage1_cache_sync_real_v444
 .Lretail_stage1_cache_sync_ptr_v444: .long .Lretail_stage1_cache_sync_v444
 .Lretail_stage1_cache_p2_mask_v444: .long 0xa0000000
