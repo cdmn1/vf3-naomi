@@ -9,10 +9,10 @@
      *
      * C ABI: r4 = start address, r5 = byte count.
      */
-    .global vf3_icache_sync_range
-    .type vf3_icache_sync_range,@function
+    .global _vf3_icache_sync_range
+    .type _vf3_icache_sync_range,@function
 
-vf3_icache_sync_range:
+_vf3_icache_sync_range:
     tst      r5, r5
     mov.l    vf3_ic_sync_real_ptr, r0
     bt       .Lvf3_ic_sync_exit
@@ -79,4 +79,4 @@ vf3_ic_sync_ormask:
 vf3_ic_sync_align_mask:
     .long    0xffffffe0
 
-    .size vf3_icache_sync_range,.-vf3_icache_sync_range
+    .size _vf3_icache_sync_range,.-_vf3_icache_sync_range
