@@ -360,9 +360,9 @@ vf3_gd_chainload_legacy_p2:
     VF3_RAW_MARK .Lretail_stage1_offset, .Lretail_stage1_yellow_1555, .Lretail_stage1_yellow_565, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
 
     /*
-     * v454: leave the first seven original startup instructions intact and put
-     * TRAPA #0x3F at +0xE. SPC=AC004010 proves the destination pointer increment
-     * after the first source read, destination write, and source-pointer increment.
+     * v455: leave the first eight original startup instructions intact and put
+     * TRAPA #0x3F at +0x10. SPC=AC004012 proves the copy-loop comparison
+     * executes after both source and destination pointers have advanced.
      */
     sts.l pr,@-r15
     mov.l r0,@-r15
@@ -382,7 +382,7 @@ vf3_gd_chainload_legacy_p2:
     mov r15,r0
     add #64,r0
     mov.l @r0,r3
-    mov #14,r4
+    mov #16,r4
     add r3,r4
     mov.l .Lretail_stage1_trapa_word_v444,r0
     mov.w r0,@r4

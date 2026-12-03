@@ -10,6 +10,12 @@
  * This handler is terminal and does not resume the interrupted context.
  */
 _vf3_exception_entry:
+    /* Capture SGR before replacing R15; otherwise the display reports the
+       monitor's private stack top instead of the interrupted stack pointer. */
+    mov.l .Linfo,r1
+    stc sgr,r0
+    mov.l r0,@(8,r1)
+
     mov.l .Lstack_top_ptr,r0
     mov.l @r0,r15
 
@@ -18,8 +24,6 @@ _vf3_exception_entry:
     mov.l r0,@r1
     stc ssr,r0
     mov.l r0,@(4,r1)
-    stc sgr,r0
-    mov.l r0,@(8,r1)
     mov.l .Lexpevt,r2
     mov.l @r2,r0
     mov.l r0,@(12,r1)
