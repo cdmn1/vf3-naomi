@@ -476,23 +476,36 @@ RT void vf3_diag_exception_draw_once(void) {
     screen_w=640u; screen_h=480u; screen_pm=1u;
     volatile uint16_t *fb=(volatile uint16_t *)(uintptr_t)VRAM;
 
-    /* Blue background and three large checkpoint blocks are drawn first. */
+    /* v489: fixed on-screen progress strip for the exception renderer.
+       Each block is written only after the preceding operation completes. */
+#define VF3_DIAG_MARK(slot, colour) do { \
+    for(uint32_t my=0u;my<20u;my++) \
+        for(uint32_t mx=0u;mx<24u;mx++) \
+            fb[(220u+my)*640u+12u+(slot)*32u+mx]=(colour); \
+} while(0)
+
+    VF3_DIAG_MARK(0,0xf800u); /* PVR setup completed */
     for(uint32_t y=0u;y<480u;y++)
         for(uint32_t x=0u;x<640u;x++) fb[y*640u+x]=0x001fu;
+    VF3_DIAG_MARK(1,0xf800u); /* framebuffer clear completed */
     for(uint32_t y=12u;y<60u;y++)
         for(uint32_t x=12u;x<108u;x++) fb[y*640u+x]=0xffffu;
     for(uint32_t y=72u;y<120u;y++)
         for(uint32_t x=12u;x<108u;x++) fb[y*640u+x]=0x07e0u;
     for(uint32_t y=132u;y<180u;y++)
         for(uint32_t x=12u;x<108u;x++) fb[y*640u+x]=0xffe0u;
+    VF3_DIAG_MARK(2,0xffe0u); /* three colour blocks completed */
 
     /* Six register values: SPC, SSR, SGR, EXPEVT, TEA, SR. */
+    VF3_DIAG_MARK(3,0x07ffu); /* about to render register values */
     exception_draw_value(fb,128u,24u,vf3_exception_info.spc,0xffffu);
     exception_draw_value(fb,128u,96u,vf3_exception_info.ssr,0xffffu);
     exception_draw_value(fb,128u,168u,vf3_exception_info.sgr,0xffffu);
     exception_draw_value(fb,128u,240u,vf3_exception_info.expevt,0xffffu);
     exception_draw_value(fb,128u,312u,vf3_exception_info.tea,0xffffu);
     exception_draw_value(fb,128u,384u,vf3_exception_info.sr,0xffffu);
+    VF3_DIAG_MARK(4,0x07e0u); /* all six register values rendered */
+#undef VF3_DIAG_MARK
 }
 
 RT void vf3_diag_exception_display(void) {
