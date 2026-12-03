@@ -58,6 +58,29 @@ _vf3_bios_font_vector:
     nop
     .endm
 
+    /* Save volatile state around an on-screen progress marker. */
+    .macro VF3_TRACE_MARK offset, color1555, color565
+    mov.l r0,@-r15
+    mov.l r1,@-r15
+    mov.l r2,@-r15
+    mov.l r3,@-r15
+    mov.l r4,@-r15
+    mov.l r5,@-r15
+    mov.l r6,@-r15
+    stc sr,r0
+    mov.l r0,@-r15
+    VF3_RAW_MARK \offset, \color1555, \color565
+    mov.l @r15+,r0
+    ldc r0,sr
+    mov.l @r15+,r6
+    mov.l @r15+,r5
+    mov.l @r15+,r4
+    mov.l @r15+,r3
+    mov.l @r15+,r2
+    mov.l @r15+,r1
+    mov.l @r15+,r0
+    .endm
+
     /*
      * Patch only the retail stub's final jump, after its first-stage copy has
      * completed. Preserve r0 (the original 0xAC004000 destination) in r3,
@@ -378,7 +401,7 @@ vf3_gd_chainload_legacy_p2:
     mov.l r7,@-r15
     mov.l r8,@-r15
     mov.l .Lretail_stage1_trapa_target_v480,r4
-    mov.l .Lretail_stage1_trapa_word_v444,r0
+    mov.l .Lretail_stage1_restore_word_v482,r0
     mov.w r0,@r4
     VF3_RAW_MARK .Lretail_stage1_written_offset_v445, .Lretail_stage1_cyan_1555_v445, .Lretail_stage1_cyan_565_v445, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
     mov #2,r5
@@ -459,7 +482,7 @@ vf3_gd_chainload_legacy_p2:
     nop
 
     .align 4
-.Lretail_stage1_trapa_word_v444: .long 0x0000c33f
+.Lretail_stage1_restore_word_v482: .long 0x0000d230
 .Lretail_stage1_trapa_target_v480: .long 0xac004174
 .Lretail_stage1_cache_real_ptr_v444: .long .Lretail_stage1_cache_sync_real_v444
 .Lretail_stage1_cache_sync_ptr_v444: .long .Lretail_stage1_cache_sync_v444
@@ -528,9 +551,11 @@ vf3_gd_chainload_legacy_p2:
      */
 .Lretail_stage2_call2_hook:
     sts.l pr,@-r15
+    VF3_TRACE_MARK .Ltrace_call2_before, .Ltrace_cyan_1555, .Ltrace_cyan_565
     mov.l .Lretail_stage2_call2_original,r2
     jsr @r2
     nop
+    VF3_TRACE_MARK .Ltrace_call2_after, .Ltrace_magenta_1555, .Ltrace_magenta_565
     mov.l r0,@-r15
     mov.l r1,@-r15
     mov.l r2,@-r15
@@ -544,6 +569,7 @@ vf3_gd_chainload_legacy_p2:
     mov.l .Ldiag_install_addr_call2,r0
     jsr @r0
     nop
+    VF3_TRACE_MARK .Ltrace_call2_monitor, .Ltrace_white_1555, .Ltrace_white_565
     mov.l .Lretail_stage2_call2_source_literal_addr,r1
     mov.l .Lretail_stage2_call2_original_offset,r2
     mov.l r2,@r1
@@ -568,9 +594,11 @@ vf3_gd_chainload_legacy_p2:
 
 .Lretail_stage2_call3_hook:
     sts.l pr,@-r15
+    VF3_TRACE_MARK .Ltrace_call3_before, .Ltrace_orange_1555, .Ltrace_orange_565
     mov.l .Lretail_stage2_call3_original,r2
     jsr @r2
     nop
+    VF3_TRACE_MARK .Ltrace_call3_after, .Ltrace_green_1555, .Ltrace_green_565
     mov.l r0,@-r15
     mov.l r1,@-r15
     mov.l r2,@-r15
@@ -584,6 +612,7 @@ vf3_gd_chainload_legacy_p2:
     mov.l .Ldiag_install_addr_call3,r0
     jsr @r0
     nop
+    VF3_TRACE_MARK .Ltrace_call3_monitor, .Ltrace_yellow_1555, .Ltrace_yellow_565
     mov.l .Lretail_stage2_call3_source_literal_addr,r1
     mov.l .Lretail_stage2_call3_original_offset,r2
     mov.l r2,@r1
@@ -618,6 +647,24 @@ vf3_gd_chainload_legacy_p2:
 
     .align 4
 .Lretail_stage1_offset: .long 0x0005dc20
+.Ltrace_call2_before: .long 0x0005dd40
+.Ltrace_call2_after: .long 0x0005dd80
+.Ltrace_call2_monitor: .long 0x0005ddc0
+.Ltrace_call3_before: .long 0x0005de00
+.Ltrace_call3_after: .long 0x0005de40
+.Ltrace_call3_monitor: .long 0x0005de80
+.Ltrace_cyan_1555: .long 0x000003ff
+.Ltrace_cyan_565: .long 0x000007ff
+.Ltrace_magenta_1555: .long 0x00007c1f
+.Ltrace_magenta_565: .long 0x0000f81f
+.Ltrace_white_1555: .long 0x00007fff
+.Ltrace_white_565: .long 0x0000ffff
+.Ltrace_orange_1555: .long 0x00007e00
+.Ltrace_orange_565: .long 0x0000fc00
+.Ltrace_green_1555: .long 0x000003e0
+.Ltrace_green_565: .long 0x000007e0
+.Ltrace_yellow_1555: .long 0x00007fe0
+.Ltrace_yellow_565: .long 0x0000ffe0
 .Lretail_stage1_written_offset_v445: .long 0x0005dc68
 .Lretail_stage1_synced_offset_v445: .long 0x0005dcb0
 .Lretail_stage1_return_offset_v445: .long 0x0005dcf8
