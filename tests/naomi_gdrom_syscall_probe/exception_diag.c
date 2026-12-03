@@ -172,179 +172,37 @@ static RT void show_syscall(void) {
 }
 
 /* Exception screen renderer: avoids resident font/rodata lookups. */
-static RT uint8_t exception_hex_col(uint32_t n,uint32_t c) {
- switch(n) {
- case 0: switch(c) {
-  case 0: return 0x3eu;
-  case 1: return 0x41u;
-  case 2: return 0x41u;
-  case 3: return 0x41u;
-  case 4: return 0x3eu;
-  default: return 0u;
- }
- case 1: switch(c) {
-  case 0: return 0x0u;
-  case 1: return 0x42u;
-  case 2: return 0x7fu;
-  case 3: return 0x40u;
-  case 4: return 0x0u;
-  default: return 0u;
- }
- case 2: switch(c) {
-  case 0: return 0x42u;
-  case 1: return 0x61u;
-  case 2: return 0x51u;
-  case 3: return 0x49u;
-  case 4: return 0x46u;
-  default: return 0u;
- }
- case 3: switch(c) {
-  case 0: return 0x21u;
-  case 1: return 0x41u;
-  case 2: return 0x45u;
-  case 3: return 0x4bu;
-  case 4: return 0x31u;
-  default: return 0u;
- }
- case 4: switch(c) {
-  case 0: return 0x18u;
-  case 1: return 0x14u;
-  case 2: return 0x12u;
-  case 3: return 0x7fu;
-  case 4: return 0x10u;
-  default: return 0u;
- }
- case 5: switch(c) {
-  case 0: return 0x27u;
-  case 1: return 0x45u;
-  case 2: return 0x45u;
-  case 3: return 0x45u;
-  case 4: return 0x39u;
-  default: return 0u;
- }
- case 6: switch(c) {
-  case 0: return 0x3cu;
-  case 1: return 0x4au;
-  case 2: return 0x49u;
-  case 3: return 0x49u;
-  case 4: return 0x30u;
-  default: return 0u;
- }
- case 7: switch(c) {
-  case 0: return 0x1u;
-  case 1: return 0x71u;
-  case 2: return 0x9u;
-  case 3: return 0x5u;
-  case 4: return 0x3u;
-  default: return 0u;
- }
- case 8: switch(c) {
-  case 0: return 0x36u;
-  case 1: return 0x49u;
-  case 2: return 0x49u;
-  case 3: return 0x49u;
-  case 4: return 0x36u;
-  default: return 0u;
- }
- case 9: switch(c) {
-  case 0: return 0x6u;
-  case 1: return 0x49u;
-  case 2: return 0x49u;
-  case 3: return 0x29u;
-  case 4: return 0x1eu;
-  default: return 0u;
- }
- case 10: switch(c) {
-  case 0: return 0x7eu;
-  case 1: return 0x11u;
-  case 2: return 0x11u;
-  case 3: return 0x11u;
-  case 4: return 0x7eu;
-  default: return 0u;
- }
- case 11: switch(c) {
-  case 0: return 0x7fu;
-  case 1: return 0x49u;
-  case 2: return 0x49u;
-  case 3: return 0x49u;
-  case 4: return 0x36u;
-  default: return 0u;
- }
- case 12: switch(c) {
-  case 0: return 0x3eu;
-  case 1: return 0x41u;
-  case 2: return 0x41u;
-  case 3: return 0x41u;
-  case 4: return 0x22u;
-  default: return 0u;
- }
- case 13: switch(c) {
-  case 0: return 0x7fu;
-  case 1: return 0x41u;
-  case 2: return 0x41u;
-  case 3: return 0x22u;
-  case 4: return 0x1cu;
-  default: return 0u;
- }
- case 14: switch(c) {
-  case 0: return 0x7fu;
-  case 1: return 0x49u;
-  case 2: return 0x49u;
-  case 3: return 0x49u;
-  case 4: return 0x41u;
-  default: return 0u;
- }
- case 15: switch(c) {
-  case 0: return 0x7fu;
-  case 1: return 0x9u;
-  case 2: return 0x9u;
-  case 3: return 0x9u;
-  case 4: return 0x1u;
-  default: return 0u;
- }
- default: return 0u;
- }
-}
-static RT void exception_draw_nibble(volatile uint16_t *fb,uint32_t x,uint32_t y,
-                                     uint32_t n,uint16_t color) {
-    for(uint32_t col=0;col<5;col++) {
-        uint8_t bits=exception_hex_col(n,col);
-        for(uint32_t row=0;row<7;row++) if(bits&(1u<<row))
-            for(uint32_t sy=0;sy<2;sy++)
-                for(uint32_t sx=0;sx<2;sx++)
-                    fb[(y+row*2u+sy)*screen_w+x+col*2u+sx]=color;
+/* Small branch-only seven-segment hexadecimal renderer. */
+static RT uint8_t exception_segments(uint32_t n) {
+    switch(n & 15u) {
+    case 0: return 0x3fu; case 1: return 0x06u;
+    case 2: return 0x5bu; case 3: return 0x4fu;
+    case 4: return 0x66u; case 5: return 0x6du;
+    case 6: return 0x7du; case 7: return 0x07u;
+    case 8: return 0x7fu; case 9: return 0x6fu;
+    case 10: return 0x77u; case 11: return 0x7cu;
+    case 12: return 0x39u; case 13: return 0x5eu;
+    case 14: return 0x79u; default: return 0x71u;
     }
 }
-static RT void exception_draw_value(volatile uint16_t *fb,uint32_t x,uint32_t y,
-                                    uint32_t value,uint16_t color) {
-    for(uint32_t i=0;i<8;i++)
-        exception_draw_nibble(fb,x+i*14u,y,(value>>((7u-i)*4u))&15u,color);
+static RT void exception_hbar(volatile uint16_t *fb,uint32_t x,uint32_t y,uint16_t c) {
+    for(uint32_t yy=0;yy<2u;yy++) for(uint32_t xx=0;xx<7u;xx++) fb[(y+yy)*640u+x+xx]=c;
 }
-
-static RT void show_exception(void) {
-    if(!refresh_screen_mode()) return;
-    clear(rgb(45,0,0));
-
-    /*
-     * Minimal post-clear framebuffer diagnostic. Deliberately avoid:
-     * - exception-info reads
-     * - local arrays or stack-derived values
-     * - font/rodata accesses
-     * - helper calls after clear
-     *
-     * If these fixed blocks appear, execution continued after clear and
-     * direct framebuffer writes work. Register rendering can then be
-     * reintroduced in separately verified steps.
-     */
-    volatile uint16_t *fb=fbptr();
-    for(uint32_t y=12u;y<36u;y++) {
-        for(uint32_t x=8u;x<56u;x++)
-            fb[y*screen_w+x]=0xffffu;
-    }
-    for(uint32_t y=44u;y<68u;y++) {
-        for(uint32_t x=8u;x<56u;x++)
-            fb[y*screen_w+x]=0x07e0u;
-    }
+static RT void exception_vbar(volatile uint16_t *fb,uint32_t x,uint32_t y,uint16_t c) {
+    for(uint32_t yy=0;yy<7u;yy++) for(uint32_t xx=0;xx<2u;xx++) fb[(y+yy)*640u+x+xx]=c;
+}
+static RT void exception_draw_digit(volatile uint16_t *fb,uint32_t x,uint32_t y,uint32_t n,uint16_t c) {
+    uint8_t m=exception_segments(n);
+    if(m&0x01u) exception_hbar(fb,x+2u,y,c);
+    if(m&0x02u) exception_vbar(fb,x+9u,y+2u,c);
+    if(m&0x04u) exception_vbar(fb,x+9u,y+11u,c);
+    if(m&0x08u) exception_hbar(fb,x+2u,y+18u,c);
+    if(m&0x10u) exception_vbar(fb,x,y+11u,c);
+    if(m&0x20u) exception_vbar(fb,x,y+2u,c);
+    if(m&0x40u) exception_hbar(fb,x+2u,y+9u,c);
+}
+static RT void exception_draw_value(volatile uint16_t *fb,uint32_t x,uint32_t y,uint32_t value,uint16_t color) {
+    for(uint32_t i=0;i<8u;i++) exception_draw_digit(fb,x+i*14u,y,(value>>((7u-i)*4u))&15u,color);
 }
 
 RT uint32_t vf3_diag_set_exception_stack(uint32_t stack_top) {
@@ -499,12 +357,17 @@ RT void vf3_diag_exception_draw_once(void) {
     /* Six register values: SPC, SSR, SGR, EXPEVT, TEA, SR. */
     VF3_DIAG_MARK(3,0x07ffu); /* about to render register values */
     exception_draw_value(fb,128u,24u,vf3_exception_info.spc,0xffffu);
+    VF3_DIAG_MARK(4,0x07e0u); /* SPC rendered */
     exception_draw_value(fb,128u,96u,vf3_exception_info.ssr,0xffffu);
+    VF3_DIAG_MARK(5,0x07e0u); /* SSR rendered */
     exception_draw_value(fb,128u,168u,vf3_exception_info.sgr,0xffffu);
+    VF3_DIAG_MARK(6,0x07e0u); /* SGR rendered */
     exception_draw_value(fb,128u,240u,vf3_exception_info.expevt,0xffffu);
+    VF3_DIAG_MARK(7,0x07e0u); /* EXPEVT rendered */
     exception_draw_value(fb,128u,312u,vf3_exception_info.tea,0xffffu);
+    VF3_DIAG_MARK(8,0x07e0u); /* TEA rendered */
     exception_draw_value(fb,128u,384u,vf3_exception_info.sr,0xffffu);
-    VF3_DIAG_MARK(4,0x07e0u); /* all six register values rendered */
+    VF3_DIAG_MARK(9,0x07e0u); /* SR rendered */
 #undef VF3_DIAG_MARK
 }
 
