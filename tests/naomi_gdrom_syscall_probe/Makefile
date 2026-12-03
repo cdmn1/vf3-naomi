@@ -146,11 +146,14 @@ native_enter_retail.o: native_enter_retail.S
 native_copy_retail.o: native_copy_retail.S
 	kos-cc -c native_copy_retail.S -o $@
 
+native_icache.o: native_icache.S
+	kos-cc -c native_icache.S -o $@
+
 native_startup.o: native_startup.c gdrom_syscall.h vf3_asset_map.h retail_hash.h resident_offsets.h
 	kos-cc -O2 -ffreestanding -fno-builtin -fno-stack-protector -fno-unwind-tables -fno-asynchronous-unwind-tables -fno-common -fno-jump-tables -c native_startup.c -o $@
 
-$(NATIVE_ELF): native_entry.o native_startup.o native_enter_retail.o native_copy_retail.o retail_hash.o syscalls.o native_bootstrap.ld resident_shim.bin resident_offsets.h
-	$(SH_ELF_LD) -EL --no-undefined -T native_bootstrap.ld -Map=native_bootstrap.map -o $@ native_entry.o native_startup.o native_enter_retail.o native_copy_retail.o retail_hash.o syscalls.o
+$(NATIVE_ELF): native_entry.o native_startup.o native_enter_retail.o native_copy_retail.o native_icache.o retail_hash.o syscalls.o native_bootstrap.ld resident_shim.bin resident_offsets.h
+	$(SH_ELF_LD) -EL --no-undefined -T native_bootstrap.ld -Map=native_bootstrap.map -o $@ native_entry.o native_startup.o native_enter_retail.o native_copy_retail.o native_icache.o retail_hash.o syscalls.o
 
 $(NATIVE_BIN): $(NATIVE_ELF)
 	$(SH_ELF_OBJCOPY) -O binary --gap-fill=0 $< $@
@@ -197,5 +200,5 @@ include $(KOS_BASE)/Makefile.rules
 CFLAGS += -fno-jump-tables
 
 clean:
-	-rm -f $(TARGET) $(ROM) $(RENDERER_TARGET) $(RENDERER_ROM) $(ENTRY_TARGET) $(ENTRY_ROM) $(STACK_TARGET) $(STACK_ROM) $(CAPTURE_TARGET) $(CAPTURE_ROM) $(STACK_RENDER_TARGET) $(STACK_RENDER_ROM) $(VECTOR_TARGET) $(VECTOR_ROM) $(RTE_TARGET) $(RTE_ROM) exception_rte_probe_main.o exception_rte_trigger.o exception_vector_probe_main.o exception_stack_renderer_probe_main.o exception_capture_return_probe_main.o exception_entry_probe_main.o exception_stack_probe_main.o renderer_probe_main.o $(OBJS) retail_hash.o gdrom_syscall_resident.o chainload.o resident_shim.elf resident_shim.bin resident_offsets.h reference_handoff.o exception_diag.o native_entry.o native_startup.o native_enter_retail.o native_copy_retail.o $(NATIVE_ELF) $(NATIVE_BIN) $(NATIVE_PAYLOAD) $(NATIVE_ROM) $(NATIVE_STAGE_ELF) $(NATIVE_STAGE_BIN) $(NATIVE_STAGE_ROM) $(NATIVE_STAGE_BIN).payload native_stage_probe.o native_stage_probe.map native_bootstrap.map exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
+	-rm -f $(TARGET) $(ROM) $(RENDERER_TARGET) $(RENDERER_ROM) $(ENTRY_TARGET) $(ENTRY_ROM) $(STACK_TARGET) $(STACK_ROM) $(CAPTURE_TARGET) $(CAPTURE_ROM) $(STACK_RENDER_TARGET) $(STACK_RENDER_ROM) $(VECTOR_TARGET) $(VECTOR_ROM) $(RTE_TARGET) $(RTE_ROM) exception_rte_probe_main.o exception_rte_trigger.o exception_vector_probe_main.o exception_stack_renderer_probe_main.o exception_capture_return_probe_main.o exception_entry_probe_main.o exception_stack_probe_main.o renderer_probe_main.o $(OBJS) retail_hash.o gdrom_syscall_resident.o chainload.o resident_shim.elf resident_shim.bin resident_offsets.h reference_handoff.o exception_diag.o native_entry.o native_startup.o native_enter_retail.o native_copy_retail.o native_icache.o $(NATIVE_ELF) $(NATIVE_BIN) $(NATIVE_PAYLOAD) $(NATIVE_ROM) $(NATIVE_STAGE_ELF) $(NATIVE_STAGE_BIN) $(NATIVE_STAGE_ROM) $(NATIVE_STAGE_BIN).payload native_stage_probe.o native_stage_probe.map native_bootstrap.map exception_entry.o exception_stack_probe.o exception_capture_return_probe.o exception_stack_renderer_probe.o
 .PHONY: all rom native-rom clean
