@@ -496,8 +496,24 @@ RT void vf3_diag_exception_draw_once(void) {
 }
 
 RT void vf3_diag_exception_display(void) {
-    /* Use the isolated MMIO-derived renderer proven by the v197 probe. */
-    vf3_diag_exception_draw_once();
+    /* v487: fixed-mode terminal report, independent of KOS/retail video globals. */
+    screen_w=640u;
+    screen_h=480u;
+    screen_pm=1u;
+    clear(rgb(0u,0u,40u));
+    volatile uint16_t *fb=fbptr();
+    for(uint32_t y=12u;y<60u;y++)
+        for(uint32_t x=12u;x<108u;x++) fb[y*screen_w+x]=0xffffu;
+    for(uint32_t y=72u;y<120u;y++)
+        for(uint32_t x=12u;x<108u;x++) fb[y*screen_w+x]=0x07e0u;
+    for(uint32_t y=132u;y<180u;y++)
+        for(uint32_t x=12u;x<108u;x++) fb[y*screen_w+x]=0xffe0u;
+    exception_draw_value(fb,128u,24u,vf3_exception_info.spc,0xffffu);
+    exception_draw_value(fb,128u,96u,vf3_exception_info.ssr,0xffffu);
+    exception_draw_value(fb,128u,168u,vf3_exception_info.sgr,0xffffu);
+    exception_draw_value(fb,128u,240u,vf3_exception_info.expevt,0xffffu);
+    exception_draw_value(fb,128u,312u,vf3_exception_info.tea,0xffffu);
+    exception_draw_value(fb,128u,384u,vf3_exception_info.sr,0xffffu);
     for(;;) __asm__ volatile("nop");
 }
 
