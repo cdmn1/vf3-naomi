@@ -93,7 +93,8 @@ static void delay_short(void)
 static void draw_stage_marker(uint32_t completed, uint32_t failed_slot)
 {
     volatile uint16_t *fb = (volatile uint16_t *)(uintptr_t)PVR_VRAM_32;
-    for (uint32_t slot = 0; slot < 10u; ++slot) {
+    /* Twelve slots separate retail copy, cache maintenance and final handoff. */
+    for (uint32_t slot = 0; slot < 12u; ++slot) {
         uint16_t color = 0x2104u;
         if (failed_slot == slot + 1u)
             color = 0xf800u;
@@ -234,8 +235,15 @@ extern void vf3_native_copy_retail(void);
 
 static void copy_retail_to_entry(void)
 {
+    /* Slot 10: the full RAM copy returned successfully. */
     vf3_native_copy_retail();
+    note(0x61u, RETAIL_DEST_P1, VF3_RETAIL_EXEC_BYTES);
+    draw_stage_marker(10u, 0u);
+
+    /* Slot 11: cache maintenance completed; executable is ready to enter. */
     invalidate_code(RETAIL_DEST_P1, VF3_RETAIL_EXEC_BYTES);
+    note(0x62u, RETAIL_DEST_P1, VF3_RETAIL_EXEC_BYTES);
+    draw_stage_marker(11u, 0u);
 }
 
 extern void vf3_native_enter_retail(void) __attribute__((noreturn));
@@ -310,7 +318,8 @@ void native_start(void)
      * SSR, SGR, EXPEVT and TEA on screen and halts for diagnosis.
      */
     note(0x60u, RETAIL_DEST_P1, VF3_RETAIL_EXEC_BYTES);
-    draw_stage_marker(10u, 0u); /* original retail executable copied */
+    /* Slot 12: all preparation is complete, immediately before resident handoff. */
+    draw_stage_marker(12u, 0u);
 
     /*
      * Reuse the resident retail-aware chainloader for the final jump. Unlike
