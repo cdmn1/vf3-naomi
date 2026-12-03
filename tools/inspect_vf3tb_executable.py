@@ -200,6 +200,17 @@ if subprocess.call(["sh", "-c", f"command -v {objdump} >/dev/null 2>&1"]) == 0:
 else:
     out.extend(["", "SH-4 objdump unavailable; disassembly scan skipped."])
 
+# The retail first-stage copy maps file offset 0x100 to runtime 0xAC004000.
+# Therefore runtime initializer 0xAC004070 corresponds to file offset 0x170.
+if 'disassembly' in locals():
+    out.extend(["", "RETAIL INITIALIZER DISASSEMBLY (file offset 0x170; runtime alias 0xAC004070):"])
+    start = BASE + 0x170
+    end = BASE + 0x700
+    for line in disassembly:
+        match = re.match(r"^([0-9a-fA-F]+):", line)
+        if match and start <= int(match.group(1), 16) < end:
+            out.append(line)
+
 report_path = Path(f"{path.stem.lower()}-inspection.txt")
 report_path.write_text("\n".join(out) + "\n")
 print(report_path.read_text())
