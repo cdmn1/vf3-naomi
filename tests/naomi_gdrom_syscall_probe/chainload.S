@@ -375,7 +375,7 @@ vf3_gd_chainload_legacy_p2:
     mov.l r6,@-r15
     mov.l r7,@-r15
     mov.l r8,@-r15
-    mov.l .Lretail_stage1_trapa_target_v474,r4
+    mov.l .Lretail_stage1_trapa_target_v475,r4
     mov.l .Lretail_stage1_trapa_word_v444,r0
     mov.w r0,@r4
     VF3_RAW_MARK .Lretail_stage1_written_offset_v445, .Lretail_stage1_cyan_1555_v445, .Lretail_stage1_cyan_565_v445, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
@@ -458,7 +458,7 @@ vf3_gd_chainload_legacy_p2:
 
     .align 4
 .Lretail_stage1_trapa_word_v444: .long 0x0000c33f
-.Lretail_stage1_trapa_target_v474: .long 0xac004074
+.Lretail_stage1_trapa_target_v475: .long 0xac004076
 .Lretail_stage1_cache_real_ptr_v444: .long .Lretail_stage1_cache_sync_real_v444
 .Lretail_stage1_cache_sync_ptr_v444: .long .Lretail_stage1_cache_sync_v444
 .Lretail_stage1_cache_p2_mask_v444: .long 0xa0000000
