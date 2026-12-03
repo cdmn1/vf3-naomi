@@ -222,7 +222,6 @@ vf3_gd_chainload_legacy_p2:
 .Lretail_stage1_patch_words: .word 0x6303,0xd004,0x402b,0x0009
     .align 4
 .Lretail_stage1_hook_literal_addr: .long 0xac010028
-.Lretail_stage1_hook_ptr: .long .Lretail_stage1_hook
 .Lretail_stage2_literal_addr_patch: .long 0xac0101f0
 .Lretail_stage2_hook_offset_patch:
     .long (.Lretail_stage2_hook + 0x20000000 - 0xac004028)
