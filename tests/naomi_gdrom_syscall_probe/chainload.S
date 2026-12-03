@@ -374,6 +374,14 @@ vf3_gd_chainload_legacy_p2:
     mov.l r6,@-r15
     mov.l r7,@-r15
     mov.l r8,@-r15
+    /* The yellow framebuffer marker clobbers r3. Recover the original
+       0xAC004000 jump target from the first-level saved-register frame:
+       current SP is 80 bytes below that frame and saved r3 is 16 bytes
+       below its entry SP. Use a register addition because SH-4 disp8
+       loads are limited to 60 bytes. */
+    mov r15,r0
+    add #64,r0
+    mov.l @r0,r3
     mov #2,r4
     add r3,r4
     mov.l .Lretail_stage1_trapa_word_v444,r0
