@@ -88,42 +88,42 @@ static void delay_short(void)
 }
 
 /*
- * Pause for approximately one second using TMU channel 2. This is a
- * polled hardware-timer wait: it does not call the KOS scheduler or rely
- * on interrupts, which are masked during this native startup path.
+ * Pause for approximately one second using TMU channel 1. KallistiOS uses
+ * TMU0 for its primary scheduler timer and TMU2 for its one-second system
+ * tick; TMU1 is not allocated by its timer core. This polled wait therefore
+ * avoids both the scheduler and the system tick, and does not rely on IRQs.
  *
- * Preserve the channel's prior configuration and running state so the
- * diagnostic pause does not permanently reconfigure a timer used elsewhere.
- * At PCK/4, one second is 12,468,720 counts on the Dreamcast/NAOMI TMU.
+ * Preserve TMU1's prior configuration and running state. At PCK/4, one
+ * second is 12,468,720 counts on the Dreamcast/NAOMI TMU.
  */
 static void delay_progress_one_second(void)
 {
     volatile uint8_t * const tstr = (volatile uint8_t *)(uintptr_t)0xffd80004u;
-    volatile uint32_t * const tcor2 = (volatile uint32_t *)(uintptr_t)0xffd80020u;
-    volatile uint32_t * const tcnt2 = (volatile uint32_t *)(uintptr_t)0xffd80024u;
-    volatile uint16_t * const tcr2 = (volatile uint16_t *)(uintptr_t)0xffd80028u;
+    volatile uint32_t * const tcor1 = (volatile uint32_t *)(uintptr_t)0xffd80014u;
+    volatile uint32_t * const tcnt1 = (volatile uint32_t *)(uintptr_t)0xffd80018u;
+    volatile uint16_t * const tcr1 = (volatile uint16_t *)(uintptr_t)0xffd8001cu;
     const uint8_t old_tstr = *tstr;
-    const uint32_t old_tcor2 = *tcor2;
-    const uint32_t old_tcnt2 = *tcnt2;
-    const uint16_t old_tcr2 = *tcr2;
+    const uint32_t old_tcor1 = *tcor1;
+    const uint32_t old_tcnt1 = *tcnt1;
+    const uint16_t old_tcr1 = *tcr1;
 
-    /* Stop only TMU2; leave channels 0 and 1 running if they are in use. */
-    *tstr = (uint8_t)(old_tstr & (uint8_t)~0x04u);
-    *tcr2 = 0u; /* PCK/4, no interrupt, and clear the underflow flag. */
-    *tcor2 = 12468720u;
-    *tcnt2 = 12468720u;
-    *tstr = (uint8_t)(*tstr | 0x04u);
+    /* Stop only TMU1; leave channels 0 and 2 untouched. */
+    *tstr = (uint8_t)(old_tstr & (uint8_t)~0x02u);
+    *tcr1 = 0u; /* PCK/4, no interrupt, and clear the underflow flag. */
+    *tcor1 = 12468720u;
+    *tcnt1 = 12468720u;
+    *tstr = (uint8_t)(*tstr | 0x02u);
 
-    while ((*tcr2 & 0x0100u) == 0u)
+    while ((*tcr1 & 0x0100u) == 0u)
         __asm__ volatile("nop");
 
-    /* Restore TMU2 exactly, including whether it had been running. */
-    *tstr = (uint8_t)(*tstr & (uint8_t)~0x04u);
-    *tcor2 = old_tcor2;
-    *tcnt2 = old_tcnt2;
-    *tcr2 = old_tcr2;
-    if ((old_tstr & 0x04u) != 0u)
-        *tstr = (uint8_t)(*tstr | 0x04u);
+    /* Restore TMU1 exactly, including whether it had been running. */
+    *tstr = (uint8_t)(*tstr & (uint8_t)~0x02u);
+    *tcor1 = old_tcor1;
+    *tcnt1 = old_tcnt1;
+    *tcr1 = old_tcr1;
+    if ((old_tstr & 0x02u) != 0u)
+        *tstr = (uint8_t)(*tstr | 0x02u);
 }
 
 /* Persistent on-screen progress strip for the bare-metal startup. Each green
