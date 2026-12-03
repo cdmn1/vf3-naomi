@@ -378,10 +378,12 @@ vf3_gd_chainload_legacy_p2:
     add r3,r4
     mov.l .Lretail_stage1_trapa_word_v444,r0
     mov.w r0,@r4
+    VF3_RAW_MARK .Lretail_stage1_written_offset_v445, .Lcyan_1555, .Lcyan_565
     mov #2,r5
     mov.l .Lretail_stage1_cache_sync_ptr_v444,r0
     jsr @r0
     nop
+    VF3_RAW_MARK .Lretail_stage1_synced_offset_v445, .Lmagenta_1555, .Lmagenta_565
     mov.l @r15+,r8
     mov.l @r15+,r7
     mov.l @r15+,r6
@@ -404,6 +406,7 @@ vf3_gd_chainload_legacy_p2:
     mov.l @r15+,r1
     mov.l @r15+,r0
 
+    VF3_RAW_MARK .Lretail_stage1_return_offset_v445, .Lwhite_1555, .Lwhite_565
     jmp @r3
     nop
 
@@ -611,6 +614,9 @@ vf3_gd_chainload_legacy_p2:
 
     .align 4
 .Lretail_stage1_offset: .long 0x0005dc20
+.Lretail_stage1_written_offset_v445: .long 0x0005dc68
+.Lretail_stage1_synced_offset_v445: .long 0x0005dcb0
+.Lretail_stage1_return_offset_v445: .long 0x0005dcf8
 .Lretail_stage2_offset: .long 0x0005dc68
 .Lretail_stage1_yellow_1555: .long 0x7fe0
 .Lretail_stage1_yellow_565:  .long 0xffe0
