@@ -384,6 +384,8 @@ vf3_gd_chainload_legacy_p2:
     jsr @r0
     nop
     VF3_RAW_MARK .Lretail_stage1_synced_offset_v445, .Lretail_stage1_magenta_1555_v445, .Lretail_stage1_magenta_565_v445, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
+    /* Keep the return marker before register restoration: the marker macro clobbers r3. */
+    VF3_RAW_MARK .Lretail_stage1_return_offset_v445, .Lretail_stage1_white_1555_v445, .Lretail_stage1_white_565_v445, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
     mov.l @r15+,r8
     mov.l @r15+,r7
     mov.l @r15+,r6
@@ -406,7 +408,6 @@ vf3_gd_chainload_legacy_p2:
     mov.l @r15+,r1
     mov.l @r15+,r0
 
-    VF3_RAW_MARK .Lretail_stage1_return_offset_v445, .Lretail_stage1_white_1555_v445, .Lretail_stage1_white_565_v445, .Lretail_fbreg_addr, .Lretail_fb_mask, .Lretail_vram_base, .Lretail_fb_cfg_addr
     jmp @r3
     nop
 
